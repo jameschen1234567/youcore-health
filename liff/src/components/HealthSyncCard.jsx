@@ -35,8 +35,20 @@ export default function HealthSyncCard({ profile, nutrition, onSynced }) {
     setBusy(true); setMsg('')
     try { await revokeSync(profile.id); setToken(''); setConfirmOff(false); await reload(); onSynced?.() } catch { setMsg('停用失敗，請稍後再試') } finally { setBusy(false) }
   }
-  async function copy() {
-    try { await navigator.clipboard.writeText(token); setMsg('已複製') } catch { setMsg('複製失敗，請長按同步碼手動複製') }
+  // LINE 內建瀏覽器有時沒有 clipboard API，退回舊方法
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true } catch { /* 改用下面的方法 */ }
+    try {
+      const el = document.createElement('textarea'); el.value = t; el.setAttribute('readonly', ''); el.style.position = 'fixed'; el.style.opacity = '0'
+      document.body.appendChild(el); el.select(); el.setSelectionRange(0, t.length)
+      const ok = document.execCommand('copy'); el.remove(); return ok
+    } catch { return false }
+  }
+  async function copy() { setMsg((await copyText(token)) ? '已複製' : '複製失敗，請長按同步碼手動複製') }
+  async function copyAndInstall() {
+    const ok = await copyText(token)
+    setMsg(ok ? '已複製同步碼，安裝時長按貼上' : '自動複製失敗，請先長按上面的同步碼複製')
+    if (ok) window.location.href = HEALTH_SHORTCUT_URL
   }
 
   if (st === undefined) return null
@@ -47,35 +59,32 @@ export default function HealthSyncCard({ profile, nutrition, onSynced }) {
       <h2>iPhone 自動同步</h2>
       {!st && !token && (
         <>
-          <p className="small">設定一次，之後每天晚上自動把「健康」App 的{nutrition ? '步數、活動能量、' : ''}安靜心率傳上來，不用再手動填。</p>
+          <p className="small">按 2 下就能設定，之後把「健康」App 的{nutrition ? '步數、活動能量、' : ''}安靜心率直接傳上來，不用再手動填。</p>
           <button className="btn primary" disabled={busy} onClick={issue}>{busy ? '產生中…' : '開始設定'}</button>
         </>
       )}
 
       {token && (
         <div className="sync-token">
-          <p className="small"><b>步驟 1：複製你的同步碼</b>（只會顯示這一次，請不要給別人）</p>
-          <code className="token-box">{token}</code>
-          <button className="btn ghost" onClick={copy}>複製同步碼</button>
-          <p className="small"><b>步驟 2：安裝捷徑</b>，安裝時會請你貼上同步碼。</p>
-          {HEALTH_SHORTCUT_URL
-            ? <a className="btn primary" href={HEALTH_SHORTCUT_URL} target="_blank" rel="noreferrer">安裝捷徑</a>
-            : <p className="muted small">捷徑還在準備中，教練準備好會通知你。同步碼可以之後再重新產生。</p>}
-          <p className="small"><b>步驟 3：設定每天自動執行</b></p>
-          <ol className="small">
-            <li>打開「捷徑」App → 下方「自動化」→ 右上角「＋」</li>
-            <li>選「時間」→ 設 22:00、每天 → 選「立即執行」</li>
-            <li>選「宥芯同步」這個捷徑 → 完成</li>
-            <li>回到「捷徑」分頁，手動按一次「宥芯同步」，允許讀取健康資料</li>
-          </ol>
+          {HEALTH_SHORTCUT_URL ? (
+            <>
+              <button className="btn primary big" onClick={copyAndInstall}>一鍵複製並安裝捷徑</button>
+              <p className="small">跳到安裝頁後按「<b>加入捷徑</b>」，看到「請貼上同步碼」時<b>長按 → 貼上</b>，就完成了。</p>
+            </>
+          ) : <p className="muted small">捷徑還在準備中，教練準備好會通知你。</p>}
+          <details className="toggle">
+            <summary className="small">同步碼（只會顯示這一次，請不要給別人）</summary>
+            <code className="token-box">{token}</code>
+            <button className="btn ghost" onClick={copy}>只複製同步碼</button>
+          </details>
           <button className="btn ghost" onClick={() => { setToken(''); setMsg(''); reload() }}>我設定好了</button>
         </div>
       )}
 
       {st && (
         <p className="small">
-          {last ? <>最後同步：<b>{last}</b></> : '已產生同步碼，還沒收到資料。設定好捷徑後手動執行一次試試看。'}
-          {isStale(st.last_sync_at) && <span className="danger-text">（超過 2 天沒同步，檢查一下捷徑自動化有沒有被關掉）</span>}
+          {last ? <>最後同步：<b>{last}</b></> : '已產生同步碼，還沒收到資料。裝好捷徑後按下面的「立即同步」試試看。'}
+          {isStale(st.last_sync_at) && <span className="danger-text">（超過 2 天沒同步，按「立即同步」試試，或上課時請教練檢查）</span>}
         </p>
       )}
       {st && !token && canRun && (
@@ -83,6 +92,16 @@ export default function HealthSyncCard({ profile, nutrition, onSynced }) {
           <button className="btn primary" onClick={runNow}>立即同步</button>
           <span className="muted small">會打開「捷徑」跑一次，跑完自動回來。沒反應的話，請先完成捷徑設定，捷徑名稱要是「宥芯同步」。</span>
         </div>
+      )}
+      {st && !token && (
+        <details className="toggle">
+          <summary className="small">每天自動同步（下次到店教練幫你設定，約 1 分鐘）</summary>
+          <ol className="small">
+            <li>「捷徑」App → 下方「自動化」→ 右上「＋」</li>
+            <li>「特定時間」→ 22:00、每天 →「立即執行」</li>
+            <li>選「宥芯同步」→ 完成</li>
+          </ol>
+        </details>
       )}
       {st && !nutrition && <p className="muted small">目前只會存安靜心率；步數和活動熱量要等教練開放熱量功能才會存。</p>}
       {st && !token && (
