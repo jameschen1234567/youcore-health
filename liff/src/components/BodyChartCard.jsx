@@ -5,7 +5,7 @@ import { BODY_METRICS, latestDelta, metricValue } from '../lib/strength'
 import { BODY_INFO, bodyRef, classify } from '../lib/bodyRef'
 import LineChart from './LineChart'
 
-const OK = new Set(['正常'])
+const WARN = new Set(['過輕', '過重', '肥胖', '偏低', '偏高', '明顯偏低', '低於同齡 P5'])
 
 export default function BodyChartCard({ rows, target = null, info, age, title = '身體組成' }) {
   const [metric, setMetric] = useState('weight_kg')
@@ -29,7 +29,7 @@ export default function BodyChartCard({ rows, target = null, info, age, title = 
       {last ? (
         <p className="stat">
           <span className="big-num">{lastV}<small> {m.unit}</small></span>
-          {status && <span className={`body-status ${OK.has(status) ? 'ok' : 'warn'}`}>{status}</span>}
+          {status && <span className={`body-status ${WARN.has(status) ? 'warn' : 'ok'}`}>{status}</span>}
           {delta != null && delta !== 0 && <span className="delta neutral">比上次 {delta > 0 ? '+' : ''}{delta} {m.unit}</span>}
           {delta === 0 && <span className="delta neutral">與上次相同</span>}
           <span className="muted small">{fmtDay(last.measured_on)}</span>
@@ -43,7 +43,9 @@ export default function BodyChartCard({ rows, target = null, info, age, title = 
             : []),
         ]} />
       )}
-      {ref?.band && <p className="muted small">淺綠色帶是正常範圍（{ref.scope}），虛線是高低標。</p>}
+      {ref?.band && (ref.pct
+        ? <p className="muted small">淺綠色帶是{ref.scope}的人（第 25～75 百分位），虛線是第 5 和第 95 百分位。</p>
+        : <p className="muted small">淺綠色帶是正常範圍（{ref.scope}），虛線是高低標。</p>)}
       {ref?.missing && <p className="muted small">{ref.missing}，暫時不顯示正常範圍。</p>}
       {about && (
         <details className="toggle">
@@ -62,7 +64,9 @@ function RefTable({ metric, ref_, unit: u }) {
   const unit = u === '%' ? '%' : ` ${u}`
   const [lo, hi] = ref_.band
   const L = ref_.lines
-  const rows = metric === 'muscle_pct'
+  const rows = metric === 'muscle_kg'
+    ? [['低於 P5', `未滿 ${ref_.pct[0]}${unit}`], ['P5～P25（同齡偏少）', `${ref_.pct[0]}～${ref_.pct[1]}${unit}`], ['P25～P75（同齡中段）', `${ref_.pct[1]}～${ref_.pct[3]}${unit}`], ['P75～P95（同齡偏多）', `${ref_.pct[3]}～${ref_.pct[4]}${unit}`], ['高於 P95', `${ref_.pct[4]}${unit} 以上`]]
+    : metric === 'muscle_pct'
     ? [['正常', `${lo}${unit} 以上`], ['偏低', `${L[1].y}～${L[0].y}${unit}`], ['明顯偏低', `未滿 ${L[1].y}${unit}`]]
     : metric === 'visceral_level'
       ? [['正常', `未滿 ${hi} 級`], ['偏高', `${hi} 級以上`]]

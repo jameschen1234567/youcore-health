@@ -35,7 +35,6 @@ describe('體組成參考範圍', () => {
   })
 
   it('沒有標準的指標回傳 null', () => {
-    expect(bodyRef('muscle_kg', {})).toBeNull()
     expect(bodyRef('fat_kg', {})).toBeNull()
   })
 
@@ -49,5 +48,26 @@ describe('體組成參考範圍', () => {
     const w = bodyRef('weight_kg', { height_cm: 175 })
     expect([56.6, 60, 73.5, 82.7].map((x) => classify('weight_kg', x, w))).toEqual(['過輕', '正常', '過重', '肥胖'])
     expect(classify('fat_pct', 20, { missing: 'x' })).toBeNull()
+  })
+})
+
+describe('骨骼肌重（Coelho-Júnior 2024 InBody 百分位）', () => {
+  it('依年齡層、性別取表格值', () => {
+    const m36 = bodyRef('muscle_kg', { age: 36, gender: 'male' })
+    expect(m36).toMatchObject({ band: [33.5, 40.5], pct: [29.5, 33.5, 36.8, 40.5, 47.0], scope: '男性 30～39 歲中間 50%' })
+    expect(m36.lines).toEqual([{ y: 29.5, label: 'P5' }, { y: 47.0, label: 'P95' }])
+    expect(bodyRef('muscle_kg', { age: 18, gender: 'female' }).pct).toEqual([21.4, 23.1, 24.6, 26.9, 30.9])
+    expect(bodyRef('muscle_kg', { age: 79, gender: 'female' }).pct).toEqual([20.4, 21.8, 23.0, 24.6, 29.0])
+    expect(bodyRef('muscle_kg', { age: 92, gender: 'male' })).toMatchObject({ pct: [22.3, 25.0, 26.5, 30.0, 35.0], scope: '男性 80 歲以上中間 50%' })
+  })
+  it('缺資料或未滿 18 歲不畫', () => {
+    expect(bodyRef('muscle_kg', { age: 30 }).missing).toMatch('性別')
+    expect(bodyRef('muscle_kg', { gender: 'male' }).missing).toMatch('生日')
+    expect(bodyRef('muscle_kg', { age: 17, gender: 'male' }).missing).toMatch('18 歲')
+  })
+  it('百分位位置', () => {
+    const r = bodyRef('muscle_kg', { age: 36, gender: 'male' })
+    expect([29.4, 29.5, 33.5, 40.5, 40.6, 47, 47.1].map((v) => classify('muscle_kg', v, r)))
+      .toEqual(['低於同齡 P5', '同齡偏少', '同齡中段', '同齡中段', '同齡偏多', '同齡偏多', '高於同齡 P95'])
   })
 })
