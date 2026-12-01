@@ -25,6 +25,8 @@ import AdminModules from './pages/admin/AdminModules'
 import Feedback from './pages/Feedback'
 import AdminFeedback from './pages/admin/AdminFeedback'
 import AdminHome from './pages/admin/AdminHome'
+import AdminAnalytics from './pages/admin/AdminAnalytics'
+import { AnalyticsTracker, HeatOverlay } from './components/Analytics'
 import AdminClient from './pages/admin/AdminClient'
 import AdminFoods from './pages/admin/AdminFoods'
 import AdminBookings from './pages/admin/AdminBookings'
@@ -98,6 +100,7 @@ function Gate() {
           <Route path="/admin/packages" element={<AdminOnly><AdminPackagesOverview /></AdminOnly>} />
           <Route path="/admin" element={<AdminOnly><AdminHome /></AdminOnly>} />
           <Route path="/admin/foods" element={<AdminOnly><AdminFoods /></AdminOnly>} />
+          <Route path="/admin/analytics" element={<AdminOnly><AdminAnalytics /></AdminOnly>} />
           <Route path="/admin/client/:id" element={<AdminOnly><AdminClient /></AdminOnly>} />
           <Route path="*" element={<Message title="找不到這個頁面" />} />
         </Routes>
@@ -164,6 +167,8 @@ export default function App() {
             <Route path="*" element={<Gate />} />
           </Routes>
           <TabBar />
+          <AnalyticsTracker />
+          <HeatOverlay />
         </div>
       </HashRouter>
     </AuthProvider>

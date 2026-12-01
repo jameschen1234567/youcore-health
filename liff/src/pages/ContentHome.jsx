@@ -78,6 +78,7 @@ export default function ContentHome() {
           </div>
         </>
       )}
+      <p className="muted small center analytics-note">本 App 以匿名方式統計頁面使用情形（不記錄您是誰），用於改善內容。</p>
     </main>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getContent } from '../lib/api'
+import { trackContent } from '../lib/analytics'
 import { BOOKING_OPEN, LIFF_ID, LINE_OA_ID } from '../config'
 import { MessageButton } from '../components/MessageButton'
 import { copyLink, shareContent } from '../lib/share'
@@ -17,7 +18,7 @@ export default function ContentDetail() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
-    getContent(id).then((it) => { setItem(it); if (it) markRead(it.id) }).catch(() => setError(true))
+    getContent(id).then((it) => { setItem(it); if (it) { markRead(it.id); trackContent(it.id, it.title) } }).catch(() => setError(true))
   }, [id])
 
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate('/'))
