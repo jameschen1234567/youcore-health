@@ -16,6 +16,8 @@ import { isNutrition } from '../lib/energy'
 import TargetWeightCard from '../components/TargetWeightCard'
 import { getTarget } from '../lib/selfTraining'
 import { isMember } from '../lib/homework'
+import { isShareLoad } from '../lib/load'
+import TrainingLoadCard from '../components/TrainingLoadCard'
 
 export default function Training() {
   const { profile } = useAuth()
@@ -50,6 +52,7 @@ export default function Training() {
         <p className="muted small">教練拍的動作影片、Before／After 對照與講解（會員專屬）。</p>
       </section>
       {member && <SelfTrainingCard profile={profile} />}
+      {isShareLoad(profile) && <TrainingLoadCard profileId={profile.id} />}
       {nutrition && <DietCard profile={profile} />}
       {nutrition && data && <EnergyCard key={syncTick} profile={profile} body={data.body} sessions={data.sessions} info={data.info} age={data.age} />}
       {member && <HealthSyncCard profile={profile} nutrition={nutrition} onSynced={() => { reloadRhr(); setSyncTick((t) => t + 1) }} />}

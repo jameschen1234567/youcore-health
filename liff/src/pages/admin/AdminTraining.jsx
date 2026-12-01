@@ -5,10 +5,13 @@ import {
 } from '../../lib/training'
 import { ageFrom, estimate1RM } from '../../lib/strength'
 import { HR_RANGE, REST_RANGE, heartLine, listRestingHr, validBpm } from '../../lib/heart'
+import { volumeLoad } from '../../lib/load'
 import SessionSets from '../../components/SessionSets'
 import SessionHeart from '../../components/SessionHeart'
 
 const RPE_OPTIONS = ['', 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
+// CR-10 量表（Foster et al., 2001）
+const SESSION_RPE = [[0, '休息'], [1, '非常非常輕鬆'], [2, '輕鬆'], [3, '中等'], [4, '有點吃力'], [5, '吃力'], [6, ''], [7, '非常吃力'], [8, ''], [9, ''], [10, '最大']]
 const CATEGORY_LABELS = { lower: '下肢', hinge: '髖主導', push: '推', pull: '拉', other: '自訂' }
 // 複製上一組時不複製心率（每組心率都不一樣）
 const newSet = (from, keepHr = false) => ({ weight_kg: from?.weight_kg ?? '', reps: from?.reps ?? '', rpe: from?.rpe ?? '', hr: keepHr ? (from?.hr ?? '') : '' })
@@ -33,11 +36,11 @@ export default function AdminTraining({ profileId }) {
 
   const startNew = () => {
     const d = todayTaipei()
-    setEditing({ session_date: d, note: '', duration_min: 60, rest_hr: rhrOn(d), avg_hr: '', max_hr: '', blocks: [newBlock()] })
+    setEditing({ session_date: d, note: '', duration_min: 60, session_rpe: '', rest_hr: rhrOn(d), avg_hr: '', max_hr: '', blocks: [newBlock()] })
   }
   const startEdit = (s) => setEditing({
     id: s.id, session_date: s.session_date, note: s.note ?? '',
-    duration_min: s.duration_min ?? '', rest_hr: s.rest_hr ?? '', avg_hr: s.avg_hr ?? '', max_hr: s.max_hr ?? '',
+    duration_min: s.duration_min ?? '', session_rpe: s.session_rpe ?? '', rest_hr: s.rest_hr ?? '', avg_hr: s.avg_hr ?? '', max_hr: s.max_hr ?? '',
     blocks: groupSets(s.sets).map((g) => newBlock(g.exercise_id, g.sets.map((x) => newSet({ ...x, rpe: x.rpe ?? '', hr: x.hr ?? '' }, true)))),
   })
 
@@ -76,6 +79,8 @@ export default function AdminTraining({ profileId }) {
   )
 }
 
+const loadLine = (s) => `${s.duration_min ?? '—'} 分｜整體 RPE ${s.session_rpe ?? '未填'}｜sRPE ${s.duration_min != null && s.session_rpe != null ? s.duration_min * s.session_rpe : '—'}｜Volume ${volumeLoad(s.sets).toLocaleString()} kg`
+
 function SessionItem({ s, age, exercises, open, onToggle, onEdit, onDelete }) {
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -86,6 +91,7 @@ function SessionItem({ s, age, exercises, open, onToggle, onEdit, onDelete }) {
       <button className="session-head" onClick={onToggle} aria-expanded={open}>
         <span><b>{s.session_date.replaceAll('-', '/')}</b>
           <span className="muted small">{exIds.map((id) => names[id] ?? '動作').join('、') || '沒有動作'}｜{s.sets.length} 組</span>
+          <span className="muted small">{loadLine(s)}</span>
           {s.avg_hr && <span className="muted small">{heartLine(s, age)}</span>}
         </span>
         <span aria-hidden="true">{open ? '▾' : '▸'}</span>
@@ -129,6 +135,7 @@ function SessionEditor({ value, rhrOn, exercises, onChange, onExerciseAdded, onC
     if (sets.some((s) => !validBpm(s.hr, HR_RANGE))) return setErr(`每組心率請填 ${HR_RANGE[0]}～${HR_RANGE[1]} 的整數`)
     if (!sets.some((s) => s.exercise_id && s.weight_kg !== '' && s.reps !== '')) return setErr('至少記錄一組')
     if (value.duration_min !== '' && value.duration_min != null && !(Number.isInteger(Number(value.duration_min)) && Number(value.duration_min) >= 10 && Number(value.duration_min) <= 300)) return setErr('上課分鐘請填 10～300 的整數')
+    if (value.session_rpe !== '' && value.session_rpe != null && !(Number.isInteger(Number(value.session_rpe)) && Number(value.session_rpe) >= 0 && Number(value.session_rpe) <= 10)) return setErr('整體 RPE 請選 0～10')
     if (!validBpm(value.rest_hr, REST_RANGE)) return setErr(`安靜心跳請填 ${REST_RANGE[0]}～${REST_RANGE[1]} 的整數`)
     if (!validBpm(value.avg_hr, HR_RANGE) || !validBpm(value.max_hr, HR_RANGE)) return setErr(`運動心率請填 ${HR_RANGE[0]}～${HR_RANGE[1]} 的整數`)
     if (value.avg_hr !== '' && value.max_hr !== '' && Number(value.max_hr) < Number(value.avg_hr)) return setErr('最高心率不能低於平均心率')
@@ -136,7 +143,7 @@ function SessionEditor({ value, rhrOn, exercises, onChange, onExerciseAdded, onC
     setErr('')
     try {
       await adminSaveSession(profileId, { id: value.id, session_date: value.session_date, note: value.note, sets,
-        rest_hr: value.rest_hr, avg_hr: value.avg_hr, max_hr: value.max_hr, duration_min: value.duration_min })
+        rest_hr: value.rest_hr, avg_hr: value.avg_hr, max_hr: value.max_hr, duration_min: value.duration_min, session_rpe: value.session_rpe })
       await onSaved()
     } catch {
       setErr('儲存失敗，請稍後再試')
@@ -153,6 +160,12 @@ function SessionEditor({ value, rhrOn, exercises, onChange, onExerciseAdded, onC
           onChange({ ...value, session_date: d, rest_hr: value.rest_hr === '' ? rhrOn(d) : value.rest_hr })
         }} /></label>
         <label className="small">上課分鐘<input className="search" type="number" inputMode="numeric" min="10" max="300" value={value.duration_min} onChange={(e) => onChange({ ...value, duration_min: e.target.value })} placeholder="60" /></label>
+        <label className="small">整體 RPE（session RPE）
+          <select className="search" value={value.session_rpe} onChange={(e) => onChange({ ...value, session_rpe: e.target.value })} aria-label="整體 RPE">
+            <option value="">未填</option>
+            {SESSION_RPE.map(([v, t]) => <option key={v} value={v}>{t ? `${v}｜${t}` : v}</option>)}
+          </select>
+        </label>
         <label className="small">備註<input className="search" value={value.note} maxLength={200} onChange={(e) => onChange({ ...value, note: e.target.value })} placeholder="選填" /></label>
       </div>
       <div className="form-grid three-col">
@@ -160,6 +173,7 @@ function SessionEditor({ value, rhrOn, exercises, onChange, onExerciseAdded, onC
         <label className="small">平均心率<input className="search" type="number" inputMode="numeric" min={HR_RANGE[0]} max={HR_RANGE[1]} value={value.avg_hr} onChange={(e) => onChange({ ...value, avg_hr: e.target.value })} placeholder="bpm" /></label>
         <label className="small">最高心率<input className="search" type="number" inputMode="numeric" min={HR_RANGE[0]} max={HR_RANGE[1]} value={value.max_hr} onChange={(e) => onChange({ ...value, max_hr: e.target.value })} placeholder="bpm" /></label>
       </div>
+      <p className="muted small">整體 RPE：下課後約 30 分鐘問客人「整堂課有多累？」（0～10），和上課分鐘相乘就是這堂課的訓練負荷（sRPE）。</p>
       <p className="muted small">安靜心跳會自動帶入客戶當天在 App 填的數字，可以手動改；心率都是選填。</p>
 
       {value.blocks.map((b) => (
