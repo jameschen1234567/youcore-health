@@ -22,7 +22,7 @@ export type Block =
 
 export type ContentItem = {
   notion_page_id: string;
-  type: "article" | "video" | "brand";
+  type: "article" | "video" | "brand" | "notice";
   title: string;
   category: string[];
   video_url: string | null;
@@ -35,6 +35,7 @@ const TYPE_MAP: Record<string, ContentItem["type"]> = {
   "文章": "article",
   "短影音": "video",
   "品牌頁": "brand",
+  "更新公告": "notice", // App「最新消息」裡的系統／內容更新說明
 };
 
 // 有子區塊時要往下抓的類型

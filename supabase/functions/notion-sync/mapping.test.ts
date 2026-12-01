@@ -37,6 +37,7 @@ describe("pageToItem", () => {
   it("maps 短影音 and 品牌頁", () => {
     expect(pageToItem(page({ "類型": { select: { name: "短影音" } } }))!.type).toBe("video");
     expect(pageToItem(page({ "類型": { select: { name: "品牌頁" } } }))!.type).toBe("brand");
+    expect(pageToItem(page({ "類型": { select: { name: "更新公告" } } }))!.type).toBe("notice");
   });
 
   it("skips unknown type or empty title", () => {
