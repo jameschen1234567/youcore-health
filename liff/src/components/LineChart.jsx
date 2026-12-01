@@ -69,14 +69,18 @@ export default function LineChart({ series, yMax: yMaxProp = 100, yMin: yMinProp
   )
 }
 
-/** 依資料決定 Y 軸範圍：上下留 10% 空間，取整數 */
+/** 依資料決定 Y 軸範圍：上下留 10% 空間，取整數（小數值取到 0.1） */
 export function autoRange(ys) {
   if (ys.length === 0) return [0, 100]
   let lo = Math.min(...ys)
   let hi = Math.max(...ys)
   const span = hi - lo || Math.max(Math.abs(hi) * 0.1, 1)
-  lo = Math.floor(lo - span * 0.1)
-  hi = Math.ceil(hi + span * 0.1)
+  // 數值跨度小（例如相對肌力 0.6～1.4 倍）時以 0.1 為單位，避免被取整數壓扁
+  const step = hi - lo < 5 && hi < 10 ? 0.1 : 1
+  lo = Math.floor((lo - span * 0.1) / step) * step
+  hi = Math.ceil((hi + span * 0.1) / step) * step
+  lo = Math.round(lo * 10) / 10
+  hi = Math.round(hi * 10) / 10
   if (lo < 0 && Math.min(...ys) >= 0) lo = 0
   return [lo, hi]
 }

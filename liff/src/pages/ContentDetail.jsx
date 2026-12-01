@@ -7,6 +7,7 @@ import { copyLink, shareContent } from '../lib/share'
 import Blocks, { VideoEmbed } from '../components/Blocks'
 import { Cover } from './ContentHome'
 import { isVideoFile } from '../lib/video'
+import { NEWS_KIND, markRead } from '../lib/news'
 
 export default function ContentDetail() {
   const { id } = useParams()
@@ -16,7 +17,7 @@ export default function ContentDetail() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
-    getContent(id).then(setItem).catch(() => setError(true))
+    getContent(id).then((it) => { setItem(it); if (it) markRead(it.id) }).catch(() => setError(true))
   }, [id])
 
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate('/'))
@@ -35,10 +36,12 @@ export default function ContentDetail() {
     <Shell back={back}>
       {item.type === 'video'
         ? heroUrl ? <VideoEmbed url={heroUrl} title={item.title} /> : <Cover item={item} large />
-        : item.type !== 'brand' && <Cover item={item} large />}
+        : !['brand', 'notice'].includes(item.type) && <Cover item={item} large />}
 
       <header className="article-head">
-        {item.category.length > 0 && <p className="eyebrow">{item.category.join('・')}</p>}
+        {item.type === 'notice'
+          ? <p className="eyebrow">{NEWS_KIND.notice}</p>
+          : item.category.length > 0 && <p className="eyebrow">{item.category.join('・')}</p>}
         <h1>{item.title}</h1>
         {item.published_at && <p className="muted small">{item.published_at.replaceAll('-', '/')}</p>}
       </header>
@@ -47,8 +50,8 @@ export default function ContentDetail() {
         <Blocks blocks={rest} />
       </article>
 
-      {item.type !== 'brand' && <ShareBar item={item} />}
-      {item.related_service ? <ServiceCta service={item.related_service} /> : <JoinCta />}
+      {!['brand', 'notice'].includes(item.type) && <ShareBar item={item} />}
+      {item.type === 'notice' ? null : item.related_service ? <ServiceCta service={item.related_service} /> : <JoinCta />}
     </Shell>
   )
 }

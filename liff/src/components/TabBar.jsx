@@ -1,4 +1,6 @@
 import { NavLink } from 'react-router-dom'
+import { useNews } from '../lib/useNews'
+import { badgeText } from '../lib/news'
 
 const TABS = [
   { to: '/', label: '衛教', icon: 'M4 5h16v14H4z M8 9h8 M8 13h5' },
@@ -9,13 +11,17 @@ const TABS = [
 ]
 
 export default function TabBar() {
+  const { unread } = useNews()
   return (
     <nav className="tabbar" aria-label="主要分頁">
       {TABS.map((t) => (
         <NavLink key={t.to} to={t.to} end={t.to === '/'} className="tab">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={t.icon} />
-          </svg>
+          <span className="tab-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={t.icon} />
+            </svg>
+            {t.to === '/' && unread > 0 && <span className="badge" aria-label={`${unread} 則新消息`}>{badgeText(unread)}</span>}
+          </span>
           <span>{t.label}</span>
         </NavLink>
       ))}

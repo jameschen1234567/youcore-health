@@ -87,4 +87,18 @@ export const DEMO_CONTENT = [
       { type: 'numbered_list_item', text: t('數據回測：每 4–6 週') },
     ],
   },
+  {
+    id: 'demo-n1',
+    type: 'notice',
+    title: '（示範）App 新功能：最新消息',
+    category: [],
+    cover_url: null,
+    video_url: null,
+    related_service: null,
+    published_at: '2026-11-30',
+    body: [
+      { type: 'paragraph', text: t('衛教專區右上角多了「最新消息」，新文章、新短影音和更新公告都會出現在這裡，沒看過的會有紅色數字。') },
+      { type: 'paragraph', text: [{ text: '例如這篇有更新：' }, { text: '久坐族的腳底痛', href: 'https://youcore-health.vercel.app/content/demo-a1' }] },
+    ],
+  },
 ]

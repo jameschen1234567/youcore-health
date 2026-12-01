@@ -1,12 +1,12 @@
 // 客戶端「訓練」分頁：身體組成折線圖、最大肌力推估、訓練紀錄（只能看，由教練記錄）
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
-import { fmtDay, getProfileInfo, listBodyComps, listExercises, listTrainingSessions, toDate } from '../lib/training'
-import { ageFrom, e1rmHistory } from '../lib/strength'
+import { fmtDay, getProfileInfo, listBodyComps, listExercises, listTrainingSessions } from '../lib/training'
+import { ageFrom } from '../lib/strength'
 import { heartLine, listRestingHr } from '../lib/heart'
-import LineChart from '../components/LineChart'
 import BodyChartCard from '../components/BodyChartCard'
+import StrengthChartCard from '../components/StrengthChartCard'
 import RestingHrCard from '../components/RestingHrCard'
 import HealthSyncCard from '../components/HealthSyncCard'
 import HomeworkCard from '../components/HomeworkCard'
@@ -65,39 +65,9 @@ export default function Training() {
         </section>
       )}
       {data && data.body.length > 0 && <BodyChartCard rows={data.body} target={member ? target?.target_weight_kg : null} info={data.info} age={data.age} />}
-      {data && data.sessions.length > 0 && <StrengthSection sessions={data.sessions} exercises={data.exercises} />}
+      {data && data.sessions.length > 0 && <StrengthChartCard sessions={data.sessions} exercises={data.exercises} body={data.body} info={data.info} age={data.age} />}
       {data && data.sessions.length > 0 && <SessionList sessions={data.sessions} exercises={data.exercises} age={data.age} />}
     </main>
-  )
-}
-
-function StrengthSection({ sessions, exercises }) {
-  const history = useMemo(() => e1rmHistory(sessions), [sessions])
-  const names = Object.fromEntries(exercises.map((e) => [e.id, e.name]))
-  const options = Object.keys(history).filter((id) => names[id])
-  const [ex, setEx] = useState(options[0] ?? '')
-  if (options.length === 0) return null
-  const cur = history[ex] ?? []
-  const last = cur.at(-1)
-  const prev = cur.at(-2)
-  const delta = last && prev ? Math.round((last.e1rm - prev.e1rm) * 10) / 10 : null
-  return (
-    <section className="card">
-      <h2>最大肌力推估（1RM）</h2>
-      <select aria-label="選擇動作" value={ex} onChange={(e) => setEx(e.target.value)}>
-        {options.map((id) => <option key={id} value={id}>{names[id]}</option>)}
-      </select>
-      {last && (
-        <p className="stat">
-          <span className="big-num">{last.e1rm}<small> kg</small></span>
-          {delta != null && delta !== 0 && <span className={`delta ${delta > 0 ? 'good' : 'bad'}`}>比上次 {delta > 0 ? '+' : ''}{delta} kg</span>}
-          <span className="muted small">{fmtDay(last.date)}</span>
-        </p>
-      )}
-      <LineChart auto unit=" kg" label={`${names[ex]}最大肌力趨勢圖`}
-        series={[{ key: ex, label: names[ex], color: 'var(--accent)', points: cur.map((p) => ({ x: toDate(p.date), y: p.e1rm })) }]} />
-      <p className="muted small note">依每組的重量、次數與 RPE 推估（NSCA 換算表），不是實際測驗的最大重量。沒記 RPE 的組（熱身）不列入；優先採用換算後 10 下以內的組，沒有才用 11～15 下的組。</p>
-    </section>
   )
 }
 

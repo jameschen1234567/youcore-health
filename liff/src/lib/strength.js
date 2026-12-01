@@ -6,7 +6,8 @@
 //   3. 等效次數 > 15 或重量／次數為 0 的組不列入
 //   4. 同一動作優先採用等效 ≤ 10 下的組（誤差較小）；沒有才採用 11～15 下的組
 //
-// ⚠ 對照表數值待 James 以 NSCA《Essentials of Strength Training and Conditioning》原書核對（見設計規格）
+// 對照表已核對（2026-12-01）：Sheppard & Triplett (2016), Essentials of Strength Training and Conditioning 4th ed., p.452
+//   （ACE 1-RM Bench-Press Assessment Protocol 重印表），13 個值全部一致。
 import { musclePct } from './bodyRef'
 
 /** NSCA %1RM–次數對照表：索引 = 次數 */

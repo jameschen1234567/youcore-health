@@ -23,6 +23,7 @@ import AdminHomework from './AdminHomework'
 import AdminMedia from './AdminMedia'
 import AdminSelfTraining from './AdminSelfTraining'
 import AdminTrainingLoad from './AdminTrainingLoad'
+import AdminStrength from './AdminStrength'
 import AdminDiet from './AdminDiet'
 import AdminEnergy from './AdminEnergy'
 import AdminClientBookings from './AdminClientBookings'
@@ -62,6 +63,7 @@ export default function AdminClient() {
       <AdminLearning profileId={profile.id} />
       <AdminBody profileId={profile.id} />
       <AdminTraining profileId={profile.id} />
+      <AdminStrength profileId={profile.id} />
       <AdminSelfTraining profileId={profile.id} />
       <AdminTrainingLoad profileId={profile.id} />
       <AdminDiet profileId={profile.id} />

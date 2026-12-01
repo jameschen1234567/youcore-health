@@ -21,6 +21,19 @@ export async function listContent(type) {
   return data
 }
 
+/** 最新消息用：from 之後發布的文章、短影音、更新公告（不含內文） */
+export async function listNews(from) {
+  if (DEMO) return DEMO_CONTENT.filter((c) => ['article', 'video', 'notice'].includes(c.type) && (c.published_at ?? '') >= from)
+  const { data, error } = await supabase
+    .from('content_items')
+    .select(CONTENT_FIELDS)
+    .in('type', ['article', 'video', 'notice'])
+    .gte('published_at', from)
+    .order('published_at', { ascending: false })
+  if (error) throw error
+  return data
+}
+
 export async function getContent(id) {
   if (DEMO) return DEMO_CONTENT.find((c) => c.id === id) ?? null
   const { data, error } = await supabase

@@ -12,6 +12,7 @@ import Consent from './pages/Consent'
 import Me from './pages/Me'
 import ContentHome from './pages/ContentHome'
 import ContentDetail from './pages/ContentDetail'
+import News from './pages/News'
 import Scales from './pages/Scales'
 import QuestionnaireForm from './pages/QuestionnaireForm'
 import ScaleHistory from './pages/ScaleHistory'
@@ -159,6 +160,7 @@ export default function App() {
             {/* 公開頁面：衛教文章、短影音、關於宥芯，免登入即可瀏覽與分享 */}
             <Route path="/" element={<ContentHome />} />
             <Route path="/content/:id" element={<ContentDetail />} />
+            <Route path="/news" element={<News />} />
             <Route path="*" element={<Gate />} />
           </Routes>
           <TabBar />

@@ -1,5 +1,10 @@
 // 渲染 notion-sync 存下來的簡化 blocks（格式見 supabase/functions/notion-sync/mapping.ts）
+import { Link } from 'react-router-dom'
 import { toEmbedUrl, isVertical, isVideoFile } from '../lib/video'
+
+// 公告裡貼的 App 內連結（網頁版或 LIFF 網址）直接在 App 裡開，不跳出去
+const APP_LINK = /^https:\/\/(?:youcore-health\.vercel\.app|liff\.line\.me\/[\w-]+)\/(?:#\/)?((?:content|learn|live)\/[\w-]+|news|learn|live|training|foot|scales|me)\/?$/
+const appPath = (href) => { const m = APP_LINK.exec(href ?? ''); return m ? `/${m[1]}` : null }
 
 export function RichText({ parts = [] }) {
   return parts.map((p, i) => {
@@ -9,7 +14,9 @@ export function RichText({ parts = [] }) {
     if (p.italic) node = <em>{node}</em>
     if (p.underline) node = <u>{node}</u>
     if (p.strikethrough) node = <s>{node}</s>
-    if (p.href) node = <a href={p.href} target="_blank" rel="noopener noreferrer">{node}</a>
+    if (p.href) node = appPath(p.href)
+      ? <Link to={appPath(p.href)}>{node}</Link>
+      : <a href={p.href} target="_blank" rel="noopener noreferrer">{node}</a>
     return <span key={i}>{node}</span>
   })
 }

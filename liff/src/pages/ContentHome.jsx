@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { listContent } from '../lib/api'
+import { useNews } from '../lib/useNews'
+import { badgeText } from '../lib/news'
 import About from './About'
 
 const SEGMENTS = [
@@ -29,16 +31,30 @@ export default function ContentHome() {
     [items],
   )
   const shown = (items ?? []).filter((i) => cat === '全部' || i.category.includes(cat))
+  const news = useNews()
+  const newIds = new Set((news.feed ?? []).filter((i) => !news.read.has(i.id)).map((i) => i.id))
+  const unreadOf = (type) => (news.feed ?? []).filter((i) => i.type === type && newIds.has(i.id)).length
 
   return (
     <main className="page">
-      <h1>衛教專區</h1>
+      <div className="news-head">
+        <h1>衛教專區</h1>
+        <Link to="/news" className={`news-bell ${news.unread > 0 ? 'on' : ''}`} aria-label={`最新消息${news.unread ? `，${news.unread} 則未讀` : ''}`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z M10 21h4" /></svg>
+          最新消息
+          {news.unread > 0 && <span className="badge">{badgeText(news.unread)}</span>}
+        </Link>
+      </div>
+      {news.unread > 0 && (
+        <Link to="/news" className="news-strip">🔔 有 {news.unread} 則新內容或更新，點這裡看 ›</Link>
+      )}
 
       <div className="segmented" role="tablist">
         {SEGMENTS.map((s) => (
           <button key={s.key} role="tab" aria-selected={seg === s.key}
             className={seg === s.key ? 'on' : ''} onClick={() => setParams({ tab: s.key }, { replace: true })}>
             {s.label}
+            {unreadOf(s.key) > 0 && <span className="badge inline">{badgeText(unreadOf(s.key))}</span>}
           </button>
         ))}
       </div>
@@ -58,7 +74,7 @@ export default function ContentHome() {
           {!error && items === null && <p className="muted">載入中…</p>}
           {!error && items && shown.length === 0 && <section className="card empty"><p className="muted">這個分類還沒有內容</p></section>}
           <div className="content-list">
-            {shown.map((item) => <ContentCard key={item.id} item={item} />)}
+            {shown.map((item) => <ContentCard key={item.id} item={item} isNew={newIds.has(item.id)} />)}
           </div>
         </>
       )}
@@ -66,12 +82,14 @@ export default function ContentHome() {
   )
 }
 
-export function ContentCard({ item }) {
+export function ContentCard({ item, isNew = false }) {
   return (
-    <Link to={`/content/${item.id}`} className="content-card">
+    <Link to={`/content/${item.id}`} className={`content-card ${isNew ? 'unread' : ''}`}>
       <Cover item={item} />
       <div className="content-card-body">
-        {item.category.length > 0 && <p className="eyebrow">{item.category.join('・')}</p>}
+        {(item.category.length > 0 || isNew) && (
+          <p className="eyebrow">{isNew && <span className="new-tag">NEW</span>}{item.category.join('・')}</p>
+        )}
         <h2>{item.title}</h2>
         {item.published_at && <p className="muted small">{item.published_at.replaceAll('-', '/')}</p>}
       </div>
