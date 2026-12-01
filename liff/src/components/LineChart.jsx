@@ -1,13 +1,15 @@
 // 輕量趨勢折線圖（不引入圖表套件）。series: [{ key, label, color, points: [{x: Date, y: number|null}] }]
 // series 可加 dashed: true 畫虛線（例如目標線，不畫點）
 // auto=true 時依資料自動決定 Y 軸範圍（體重、1RM 等不從 0 開始的數值用）
-export default function LineChart({ series, yMax: yMaxProp = 100, yMin: yMinProp = 0, auto = false, height = 180, label = '分數趨勢圖', unit = '' }) {
+// refs: { band: [lo, hi|null], lines: [{ y, label }] } 畫正常範圍色帶與高低標虛線（Y 軸會一併涵蓋）
+export default function LineChart({ series, yMax: yMaxProp = 100, yMin: yMinProp = 0, auto = false, height = 180, label = '分數趨勢圖', unit = '', refs = null }) {
   const all = series.flatMap((s) => s.points)
   if (all.length === 0) return null
-  const [yMin, yMax] = auto ? autoRange(all.map((p) => p.y).filter((y) => y != null)) : [yMinProp, yMaxProp]
+  const refYs = refs ? [...(refs.lines ?? []).map((l) => l.y), ...(refs.band ?? []).filter((v) => v != null)] : []
+  const [yMin, yMax] = auto ? autoRange([...all.map((p) => p.y).filter((y) => y != null), ...refYs]) : [yMinProp, yMaxProp]
   const W = 320
   const H = height
-  const pad = { l: 30, r: 12, t: 12, b: 26 }
+  const pad = { l: 30, r: refs?.lines?.length ? 58 : 12, t: 12, b: 26 }
   const xs = all.map((p) => +p.x)
   const x0 = Math.min(...xs)
   const x1 = Math.max(...xs)
@@ -24,6 +26,17 @@ export default function LineChart({ series, yMax: yMaxProp = 100, yMin: yMinProp
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} className="grid" />
             <text x={pad.l - 6} y={sy(t) + 4} className="tick" textAnchor="end">{fmtY(t)}</text>
+          </g>
+        ))}
+        {refs?.band && (() => {
+          const top = sy(Math.min(refs.band[1] ?? yMax, yMax))
+          const bot = sy(Math.max(refs.band[0], yMin))
+          return bot > top ? <rect x={pad.l} y={top} width={W - pad.l - pad.r} height={bot - top} className="ref-band" /> : null
+        })()}
+        {refs?.lines?.filter((l) => l.y >= yMin && l.y <= yMax).map((l) => (
+          <g key={l.label}>
+            <line x1={pad.l} x2={W - pad.r} y1={sy(l.y)} y2={sy(l.y)} className="ref-line" />
+            <text x={W - pad.r + 4} y={sy(l.y) + 3} className="tick ref-label" textAnchor="start">{l.label} {l.y}</text>
           </g>
         ))}
         {[all[0], all[all.length - 1]].map((p, i) => (

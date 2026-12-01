@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { fmtDay, getProfileInfo, listBodyComps, listExercises, listTrainingSessions, toDate } from '../lib/training'
-import { BODY_METRICS, ageFrom, e1rmHistory, latestDelta, metricValue } from '../lib/strength'
+import { ageFrom, e1rmHistory } from '../lib/strength'
 import { heartLine, listRestingHr } from '../lib/heart'
 import LineChart from '../components/LineChart'
+import BodyChartCard from '../components/BodyChartCard'
 import RestingHrCard from '../components/RestingHrCard'
 import HealthSyncCard from '../components/HealthSyncCard'
 import HomeworkCard from '../components/HomeworkCard'
@@ -63,44 +64,10 @@ export default function Training() {
           <p>每次到店訓練後，教練會幫你記錄身體組成與訓練內容，你可以在這裡看到自己的進步。</p>
         </section>
       )}
-      {data && data.body.length > 0 && <BodySection rows={data.body} target={member ? target?.target_weight_kg : null} />}
+      {data && data.body.length > 0 && <BodyChartCard rows={data.body} target={member ? target?.target_weight_kg : null} info={data.info} age={data.age} />}
       {data && data.sessions.length > 0 && <StrengthSection sessions={data.sessions} exercises={data.exercises} />}
       {data && data.sessions.length > 0 && <SessionList sessions={data.sessions} exercises={data.exercises} age={data.age} />}
     </main>
-  )
-}
-
-function BodySection({ rows, target }) {
-  const [metric, setMetric] = useState('weight_kg')
-  const m = BODY_METRICS.find((x) => x.key === metric)
-  const points = rows.map((r) => ({ x: toDate(r.measured_on), y: metricValue(r, metric) })).filter((p) => p.y != null)
-  const last = [...rows].reverse().find((r) => metricValue(r, metric) != null)
-  const delta = latestDelta(rows, metric)
-  return (
-    <section className="card">
-      <h2>身體組成</h2>
-      <div className="chips">
-        {BODY_METRICS.map((x) => (
-          <button key={x.key} className={`chip ${metric === x.key ? 'on' : ''}`} onClick={() => setMetric(x.key)}>{x.label}</button>
-        ))}
-      </div>
-      {last ? (
-        <p className="stat">
-          <span className="big-num">{metricValue(last, metric)}<small> {m.unit}</small></span>
-          {delta != null && delta !== 0 && <span className="delta neutral">比上次 {delta > 0 ? '+' : ''}{delta} {m.unit}</span>}
-          {delta === 0 && <span className="delta neutral">與上次相同</span>}
-          <span className="muted small">{fmtDay(last.measured_on)}</span>
-        </p>
-      ) : <p className="muted">還沒有{m.label}的紀錄</p>}
-      {points.length > 0 && (
-        <LineChart auto unit={m.unit} label={`${m.label}趨勢圖`} series={[
-          { key: metric, label: m.label, color: 'var(--brand)', points },
-          ...(metric === 'weight_kg' && target != null && points.length > 0
-            ? [{ key: 'target', label: `目標 ${Number(target)} kg`, color: 'var(--accent)', dashed: true, points: [{ x: points[0].x, y: Number(target) }, { x: points.at(-1).x, y: Number(target) }] }]
-            : []),
-        ]} />
-      )}
-    </section>
   )
 }
 

@@ -7,6 +7,7 @@
 //   4. 同一動作優先採用等效 ≤ 10 下的組（誤差較小）；沒有才採用 11～15 下的組
 //
 // ⚠ 對照表數值待 James 以 NSCA《Essentials of Strength Training and Conditioning》原書核對（見設計規格）
+import { musclePct } from './bodyRef'
 
 /** NSCA %1RM–次數對照表：索引 = 次數 */
 export const NSCA_PCT_1RM = { 1: 100, 2: 95, 3: 93, 4: 90, 5: 87, 6: 85, 7: 83, 8: 80, 9: 77, 10: 75, 11: 70, 12: 67, 15: 65 }
@@ -90,6 +91,7 @@ export function bodyFatPct(row) {
 export const BODY_METRICS = [
   { key: 'weight_kg', label: '體重', unit: 'kg' },
   { key: 'muscle_kg', label: '骨骼肌', unit: 'kg' },
+  { key: 'muscle_pct', label: '骨骼肌率', unit: '%' },
   { key: 'fat_kg', label: '體脂肪', unit: 'kg' },
   { key: 'fat_pct', label: '體脂率', unit: '%' },
   { key: 'visceral_level', label: '內臟脂肪', unit: '級' },
@@ -98,6 +100,7 @@ export const BODY_METRICS = [
 /** 取出某指標的值（體脂率用算的） */
 export function metricValue(row, key) {
   if (key === 'fat_pct') return bodyFatPct(row)
+  if (key === 'muscle_pct') return musclePct(row)
   const v = row?.[key]
   return v == null || v === '' ? null : Number(v)
 }

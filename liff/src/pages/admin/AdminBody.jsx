@@ -1,7 +1,8 @@
 // 後台：身體組成（新增、修改、刪除）
 import { useCallback, useEffect, useState } from 'react'
-import { adminDeleteBodyComp, adminSaveBodyComp, listBodyComps, todayTaipei } from '../../lib/training'
-import { bodyFatPct } from '../../lib/strength'
+import { adminDeleteBodyComp, adminSaveBodyComp, getProfileInfo, listBodyComps, todayTaipei } from '../../lib/training'
+import { ageFrom, bodyFatPct } from '../../lib/strength'
+import BodyChartCard from '../../components/BodyChartCard'
 
 const EMPTY = { measured_on: '', weight_kg: '', muscle_kg: '', fat_kg: '', visceral_level: '', note: '' }
 
@@ -14,6 +15,8 @@ export default function AdminBody({ profileId }) {
 
   const reload = useCallback(() => listBodyComps(profileId).then(setRows).catch(() => setErr('載入失敗')), [profileId])
   useEffect(() => { reload() }, [reload])
+  const [info, setInfo] = useState(null)
+  useEffect(() => { getProfileInfo(profileId).then(setInfo).catch(() => setInfo({})) }, [profileId])
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const anyValue = form && ['weight_kg', 'muscle_kg', 'fat_kg', 'visceral_level'].some((k) => form[k] !== '' && form[k] != null)
@@ -41,6 +44,7 @@ export default function AdminBody({ profileId }) {
 
   const fat = form ? bodyFatPct(form) : null
   return (
+    <>
     <section className="card">
       <div className="row spread head-row">
         <h2>身體組成（{rows?.length ?? '…'} 筆）</h2>
@@ -99,6 +103,8 @@ export default function AdminBody({ profileId }) {
       )}
       {rows && rows.length > 0 && <p className="muted small">單位：kg；體脂率 = 體脂肪 ÷ 體重。</p>}
     </section>
+    {rows?.length > 0 && info && <BodyChartCard title="身體組成趨勢（客人看到的畫面）" rows={rows} info={info} age={ageFrom(info?.birthday)} />}
+    </>
   )
 }
 

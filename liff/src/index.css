@@ -544,3 +544,11 @@ fieldset.plain { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 .load-sum { margin-top: 8px; }
 .load-sum .energy-grid b { display: block; }
 .load-share { justify-content: flex-start; margin: 4px 0 8px; }
+
+/* 體組成參考範圍 */
+.chart .ref-band { fill: #6fae6a; opacity: 0.16; }
+.chart .ref-line { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 4 4; }
+.chart .ref-label { font-size: 9px; }
+.body-status { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: var(--line); }
+.body-status.ok { background: color-mix(in srgb, var(--brand) 18%, transparent); color: var(--brand); }
+.body-status.warn { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
