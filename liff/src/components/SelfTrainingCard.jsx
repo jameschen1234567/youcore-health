@@ -4,7 +4,7 @@ import {
   KINDS, MAX_BACK_DAYS, RPE_HINT, deleteSelfWorkout, listSelfWorkouts, saveSelfWorkout, sessionLoad, todayTaipei,
   validateWorkout, weeklySummary,
 } from '../lib/selfTraining'
-import { listExercises } from '../lib/training'
+import { listExercises, selfAddExercise } from '../lib/training'
 import { isMember } from '../lib/homework'
 import WeeklyBars from './WeeklyBars'
 
@@ -49,6 +49,7 @@ export default function SelfTrainingCard({ profile }) {
       </div>
       {err && <p className="error small">{err}</p>}
       {editing && <WorkoutEditor value={editing} onChange={setEditing} exercises={exercises} profileId={profile.id}
+        onExerciseAdded={(ex) => setExercises((l) => (l.some((e) => e.id === ex.id) ? l : [...l, ex]))}
         onCancel={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload() }} />}
 
       {rows && (
@@ -81,7 +82,7 @@ export default function SelfTrainingCard({ profile }) {
   )
 }
 
-function WorkoutEditor({ value: v, onChange, exercises, profileId, onCancel, onSaved }) {
+function WorkoutEditor({ value: v, onChange, exercises, profileId, onCancel, onSaved, onExerciseAdded }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [confirm, setConfirm] = useState(false)
@@ -121,10 +122,8 @@ function WorkoutEditor({ value: v, onChange, exercises, profileId, onCancel, onS
           {v.blocks.map((b, i) => (
             <div key={i} className="ex-block">
               <div className="row spread">
-                <select aria-label="選擇動作" value={b.exercise_id} onChange={(e) => updBlock(i, (x) => ({ ...x, exercise_id: e.target.value }))}>
-                  <option value="">選擇動作…</option>
-                  {exercises.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-                </select>
+                <SelfExercisePicker value={b.exercise_id} exercises={exercises} profileId={profileId} onAdded={onExerciseAdded}
+                  onChange={(id) => updBlock(i, (x) => ({ ...x, exercise_id: id }))} />
                 <button className="link-btn danger-text" onClick={() => onChange({ ...v, blocks: v.blocks.filter((_, j) => j !== i) })}>移除</button>
               </div>
               <table className="sets-table edit">
@@ -166,5 +165,43 @@ function WorkoutEditor({ value: v, onChange, exercises, profileId, onCancel, onS
         </div>
       )}
     </div>
+  )
+}
+
+// 動作選單：正式動作＋自己新增的；最下面可以新增（只有自己看得到）
+function SelfExercisePicker({ value, exercises, profileId, onChange, onAdded }) {
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const official = exercises.filter((e) => !e.owner_id)
+  const mine = exercises.filter((e) => e.owner_id)
+  if (adding) {
+    return (
+      <span className="picker-add">
+        <span className="row">
+          <input className="search" autoFocus value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="例如：史密斯深蹲" aria-label="新動作名稱" />
+          <button className="btn ghost" disabled={busy} onClick={() => { setAdding(false); setName(''); setMsg('') }}>取消</button>
+          <button className="btn primary" disabled={busy || !name.trim()} onClick={async () => {
+            setBusy(true); setMsg('')
+            try {
+              const ex = await selfAddExercise(profileId, name)
+              onAdded(ex); onChange(ex.id); setAdding(false); setName('')
+            } catch (e) {
+              setMsg(e.message === 'TOO_MANY' ? '自訂動作最多 50 個' : e.message === 'BAD_NAME' ? '動作名稱請填 1～30 字' : '新增失敗，請稍後再試')
+            } finally { setBusy(false) }
+          }}>加入</button>
+        </span>
+        {msg && <span className="error small">{msg}</span>}
+      </span>
+    )
+  }
+  return (
+    <select aria-label="選擇動作" value={value} onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value))}>
+      <option value="">選擇動作…</option>
+      <optgroup label="常用動作">{official.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>
+      {mine.length > 0 && <optgroup label="我新增的">{mine.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>}
+      <option value="__new">＋ 新增其他動作…</option>
+    </select>
   )
 }

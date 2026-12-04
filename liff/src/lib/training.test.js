@@ -27,3 +27,14 @@ describe('依動作分組', () => {
     expect(g[0].sets.map((s) => s.set_no)).toEqual([1, 2])
   })
 })
+
+describe('客人自訂動作', () => {
+  it('名稱整理與正式清單判斷', async () => {
+    const { normExerciseName, isCoachExercise, selfAddExercise } = await import('./training')
+    expect(normExerciseName('  史密斯   深蹲 ')).toBe('史密斯 深蹲')
+    expect(isCoachExercise({ owner_id: null })).toBe(true)
+    expect(isCoachExercise({ owner_id: 'u1' })).toBe(false)
+    await expect(selfAddExercise('u1', '   ')).rejects.toThrow('BAD_NAME')
+    await expect(selfAddExercise('u1', 'x'.repeat(31))).rejects.toThrow('BAD_NAME')
+  })
+})

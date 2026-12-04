@@ -97,30 +97,58 @@ export async function adminDeleteBodyComp(profileId, id) {
 
 // ── 動作清單 ────────────────────────────────────────────────────────────────
 
+const EX_FIELDS = 'id, name, category, is_custom, sort_order, owner_id'
+
+/** 看得到的動作：正式清單＋自己自訂的（管理員看得到全部客人的自訂動作） */
 export async function listExercises() {
   if (DEMO) return [...DEFAULT_EXERCISES, ...demoList('exercises')]
-  const { data, error } = await supabase.from('exercises').select('id, name, category, is_custom, sort_order')
+  const { data, error } = await supabase.from('exercises').select(EX_FIELDS)
     .order('sort_order').order('name')
   if (error) throw error
   return data
 }
 
+/** 正式清單（內建＋教練新增），教練記課的選單只用這些 */
+export const isCoachExercise = (e) => !e.owner_id
+
+/** 動作名稱整理：去頭尾空白、連續空白變一個 */
+export const normExerciseName = (name) => (name ?? '').trim().replace(/\s+/g, ' ')
+
 export async function adminAddExercise(name) {
-  const n = name.trim()
+  const n = normExerciseName(name)
   if (!n) throw new Error('EMPTY_NAME')
   if (DEMO) {
     const all = await listExercises()
-    const found = all.find((e) => e.name === n)
+    const found = all.find((e) => e.name === n && !e.owner_id)
     if (found) return found
-    const row = { id: uid(), name: n, category: 'other', is_custom: true, sort_order: 1000 }
+    const row = { id: uid(), name: n, category: 'other', is_custom: true, sort_order: 1000, owner_id: null }
     demoSet('exercises', [...demoList('exercises'), row])
     return row
   }
-  const { data: existing } = await supabase.from('exercises').select('id, name, category, is_custom, sort_order').eq('name', n).maybeSingle()
+  const { data: existing } = await supabase.from('exercises').select(EX_FIELDS).eq('name', n).is('owner_id', null).maybeSingle()
   if (existing) return existing
   const { data, error } = await supabase.from('exercises')
-    .insert({ name: n, is_custom: true, sort_order: 1000 }).select('id, name, category, is_custom, sort_order').single()
+    .insert({ name: n, is_custom: true, sort_order: 1000 }).select(EX_FIELDS).single()
   if (error) throw error
+  return data
+}
+
+/** 客人自主訓練新增動作（會員限定）；同名的正式動作或自己已有的直接沿用。錯誤：BAD_NAME / TOO_MANY / FAILED */
+export const MAX_CLIENT_EXERCISES = 50
+export async function selfAddExercise(profileId, name) {
+  const n = normExerciseName(name)
+  if (n.length < 1 || n.length > 30) throw new Error('BAD_NAME')
+  if (DEMO) {
+    const all = await listExercises()
+    const found = all.find((e) => e.name === n && !e.owner_id) ?? all.find((e) => e.name === n && e.owner_id === profileId)
+    if (found) return found
+    if (all.filter((e) => e.owner_id === profileId).length >= MAX_CLIENT_EXERCISES) throw new Error('TOO_MANY')
+    const row = { id: uid(), name: n, category: 'other', is_custom: true, sort_order: 2000, owner_id: profileId }
+    demoSet('exercises', [...demoList('exercises'), row])
+    return row
+  }
+  const { data, error } = await supabase.rpc('self_exercise_add', { p_name: n })
+  if (error) throw new Error(/50/.test(error.message) ? 'TOO_MANY' : /1～30/.test(error.message) ? 'BAD_NAME' : 'FAILED')
   return data
 }
 

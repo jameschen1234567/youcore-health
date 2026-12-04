@@ -1,7 +1,7 @@
 // 後台：訓練紀錄（一次訓練 → 多個動作 → 每組重量／次數／RPE）
 import { useCallback, useEffect, useState } from 'react'
 import {
-  adminAddExercise, adminDeleteSession, adminSaveSession, getProfileInfo, groupSets, listExercises, listTrainingSessions, todayTaipei,
+  adminAddExercise, adminDeleteSession, adminSaveSession, getProfileInfo, groupSets, isCoachExercise, listExercises, listTrainingSessions, todayTaipei,
 } from '../../lib/training'
 import { ageFrom, estimate1RM } from '../../lib/strength'
 import { HR_RANGE, REST_RANGE, heartLine, listRestingHr, validBpm } from '../../lib/heart'
@@ -234,7 +234,8 @@ function ExercisePicker({ value, exercises, onChange, onAdded }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const groups = {}
-  for (const e of exercises) (groups[e.is_custom ? 'other' : e.category] ??= []).push(e)
+  // 客人自訂的動作不放進教練記課的選單
+  for (const e of exercises.filter(isCoachExercise)) (groups[e.is_custom ? 'other' : e.category] ??= []).push(e)
 
   if (adding) {
     return (

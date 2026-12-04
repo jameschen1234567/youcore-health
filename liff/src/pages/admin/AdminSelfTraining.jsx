@@ -15,7 +15,7 @@ export default function AdminSelfTraining({ profileId }) {
 
   useEffect(() => {
     Promise.all([listSelfWorkouts(profileId), listExercises(), getTarget(profileId)])
-      .then(([r, e, t]) => { setRows(r); setNames(Object.fromEntries(e.map((x) => [x.id, x.name]))); setTarget(t) })
+      .then(([r, e, t]) => { setRows(r); setNames(Object.fromEntries(e.map((x) => [x.id, x.owner_id ? `${x.name}（客人自訂）` : x.name]))); setTarget(t) })
       .catch(() => setErr('自主訓練載入失敗'))
   }, [profileId])
 
