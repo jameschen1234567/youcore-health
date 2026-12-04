@@ -16,4 +16,4 @@ export const BOOKING_OPEN = false
 export const CONSENT_VERSION = '2026-12-draft3' // draft2：基本資料、病史、身體組成、訓練紀錄；draft3：匿名使用分析
 
 // iPhone 自動同步捷徑的 iCloud 分享連結（James 做好捷徑後填入；空字串＝顯示「捷徑準備中」）
-export const HEALTH_SHORTCUT_URL = 'https://www.icloud.com/shortcuts/bda0a2fc2b724ddeaa052d90d79e78c4'
+export const HEALTH_SHORTCUT_URL = 'https://www.icloud.com/shortcuts/454283d4e94a4485af8d776aebd52637'
