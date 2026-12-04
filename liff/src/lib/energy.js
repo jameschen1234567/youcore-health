@@ -56,17 +56,25 @@ export function coachSessionKcal(s, kg) {
 
 /**
  * 某一天的收支。
- * activity: { steps, active_kcal } | undefined；workouts: [{ name, kcal }]
- * 總消耗：有手機活動熱量 → 基礎代謝 + 手機活動熱量；沒有 → 基礎代謝 + 訓練推估合計
+ * activity: { steps, active_kcal, resting_kcal, diet_kcal } | undefined；workouts: [{ name, kcal }]
+ * 基礎代謝：有手錶靜息能量（resting_kcal）→ 用它；沒有 → Mifflin 公式（bmr）
+ * 活動：有手機活動熱量 → 用它；沒有 → 訓練推估合計
+ * 攝取：有在宥芯 App 記飲食（intake）→ 用它；沒有 → 「健康」App 的膳食能量（diet_kcal）
  */
 export function dayBalance({ bmr, intake, activity, workouts }) {
   const workoutKcal = workouts.reduce((n, w) => n + (w.kcal ?? 0), 0)
   const usePhone = activity?.active_kcal != null
   const active = usePhone ? Number(activity.active_kcal) : workoutKcal
-  const burn = bmr == null ? null : bmr + active
+  const useWatch = activity?.resting_kcal != null
+  const base = useWatch ? Number(activity.resting_kcal) : bmr
+  const burn = base == null ? null : base + active
+  const useHealthDiet = intake == null && activity?.diet_kcal != null
+  const eat = intake ?? (useHealthDiet ? Number(activity.diet_kcal) : null)
   return {
-    bmr, active, activeSource: usePhone ? 'phone' : 'workouts', workoutKcal, burn,
-    intake, balance: burn == null || intake == null ? null : Math.round(intake - burn),
+    bmr: base, bmrSource: useWatch ? 'watch' : bmr == null ? null : 'formula', formulaBmr: bmr,
+    active, activeSource: usePhone ? 'phone' : 'workouts', workoutKcal, burn,
+    intake: eat, intakeSource: intake != null ? 'app' : useHealthDiet ? 'health' : null,
+    balance: burn == null || eat == null ? null : Math.round(eat - burn),
   }
 }
 
@@ -109,7 +117,7 @@ export async function adminSetNutrition(profileId, on) {
 
 export async function listActivity(profileId, fromDay) {
   if (DEMO) return demoList(`activity:${profileId}`).filter((a) => a.day >= fromDay)
-  return unwrap(await supabase.from('daily_activity').select('day, steps, active_kcal, source').eq('profile_id', profileId).gte('day', fromDay).order('day'))
+  return unwrap(await supabase.from('daily_activity').select('day, steps, active_kcal, resting_kcal, diet_kcal, source').eq('profile_id', profileId).gte('day', fromDay).order('day'))
 }
 
 export async function saveActivity(profileId, v) {
@@ -118,6 +126,10 @@ export async function saveActivity(profileId, v) {
     steps: v.steps === '' || v.steps == null ? null : Number(v.steps),
     active_kcal: v.active_kcal === '' || v.active_kcal == null ? null : Number(v.active_kcal),
   }
-  if (DEMO) return demoSet(`activity:${profileId}`, [...demoList(`activity:${profileId}`).filter((a) => a.day !== v.day), row])
+  if (DEMO) {
+    const list = demoList(`activity:${profileId}`)
+    const cur = list.find((a) => a.day === v.day) // 保留同步來的靜息／膳食能量
+    return demoSet(`activity:${profileId}`, [...list.filter((a) => a.day !== v.day), { ...cur, ...row, source: 'manual' }])
+  }
   unwrap(await supabase.from('daily_activity').upsert({ profile_id: profileId, ...row, source: 'manual' }, { onConflict: 'profile_id,day' }))
 }
