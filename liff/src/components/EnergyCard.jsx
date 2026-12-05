@@ -44,27 +44,26 @@ export default function EnergyCard({ profile, body, sessions, info, age, readOnl
         <input className="search day-pick" type="date" value={day} min={addDays(today, -MAX_BACK_DAYS)} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="選擇日期" />
       </div>
       {err && <p className="error small">{err}</p>}
-      {d && readOnly && <p className="muted small">手機資料：{cur.activity ? `步數 ${cur.activity.steps ?? '—'}｜活動熱量 ${cur.activity.active_kcal ?? '—'}｜靜息能量 ${cur.activity.resting_kcal ?? '—'}｜膳食能量 ${cur.activity.diet_kcal ?? '—'}${cur.activity.source === 'shortcut' ? '（iPhone 自動）' : '（手填）'}` : '這天沒填'}</p>}
+      {d && readOnly && <p className="muted small">手機資料：{cur.activity ? `步數 ${cur.activity.steps ?? '—'}｜活動熱量 ${cur.activity.active_kcal ?? '—'}｜靜息能量 ${cur.activity.resting_kcal ?? '—'}${cur.activity.source === 'shortcut' ? '（iPhone 自動）' : '（手填）'}` : '這天沒填'}</p>}
       {d && !readOnly && <ActivityForm key={day} day={day} cur={cur.activity} profileId={profile.id} onSaved={reload} />}
 
       {cur && (
         <>
           <div className="energy-grid">
-            <div><span className="muted small">攝取{cur.intakeSource === 'health' && '（健康 App）'}</span><b>{cur.intake ?? '—'}</b></div>
+            <div><span className="muted small">攝取</span><b>{cur.intake ?? '—'}</b></div>
             <div><span className="muted small">消耗</span><b>{cur.burn ?? '—'}</b></div>
             <div><span className="muted small">差額</span><b className={cur.balance == null ? '' : cur.balance > 0 ? 'danger-text' : 'good-text'}>
               {cur.balance == null ? '—' : `${cur.balance > 0 ? '+' : ''}${cur.balance}`}</b></div>
           </div>
           {cur.balance != null && <p className="small center">{cur.balance > 0 ? '熱量盈餘（吃的比消耗多）' : '熱量赤字（消耗比吃的多）'}</p>}
           {cur.intake == null && <p className="muted small">這天還沒記飲食，記了才算得出差額。</p>}
-          {cur.intakeSource === 'health' && <p className="muted small">這天沒在宥芯記飲食，攝取用的是「健康」App 同步來的膳食能量（{cur.activity.diet_kcal} 大卡）。</p>}
           {cur.bmr == null && <p className="muted small">{!w ? '還沒有店內量測的體重，' : ''}{!info?.height_cm ? '還沒填身高，' : ''}{age == null ? '還沒填生日，' : ''}{!GENDER[info?.gender] ? '基礎代謝公式只分男女，' : ''}暫時算不出基礎代謝。</p>}
 
           <button className="link-btn small" onClick={() => setShowHow(!showHow)}>怎麼算的？{showHow ? '▾' : '▸'}</button>
           {showHow && (
             <ul className="small how-list">
-              <li>基礎代謝 {cur.bmr ?? '—'} 大卡：{cur.bmrSource === 'watch' ? `Apple Watch 量的靜息能量（iPhone 自動同步）${bmr != null ? `；公式估算是 ${bmr} 大卡` : ''}` : <>Mifflin-St Jeor 公式{bmr != null && `（${w.kg} kg、${info.height_cm} cm、${age} 歲、${GENDER[info.gender]}；體重是 ${fmt(w.on)} 店內量測）`}</>}</li>
-              <li>攝取 {cur.intake ?? '—'} 大卡：{cur.intakeSource === 'health' ? '「健康」App 的膳食能量（其他 App 記的飲食）' : cur.intakeSource === 'app' ? '你在宥芯記的飲食' : '這天沒有飲食紀錄'}</li>
+              <li>基礎代謝 {cur.bmr ?? '—'} 大卡：{cur.bmrSource === 'watch' ? `Apple Watch 量的靜息能量（iPhone 自動同步）${bmr != null ? `；公式估算是 ${bmr} 大卡` : ''}` : <>Mifflin-St Jeor 公式{bmr != null && `（${w.kg} kg、${info.height_cm} cm、${age} 歲、${GENDER[info.gender]}；體重是 ${fmt(w.on)} 店內量測）`}{cur.watchLow && `。手錶的靜息能量只有 ${cur.watchKcal} 大卡，不到公式的 8 成（可能沒戴整天，或今天還沒過完），所以先用公式`}</>}</li>
+              <li>攝取 {cur.intake ?? '—'} 大卡：{cur.intake != null ? '你在宥芯記的飲食' : '這天沒有飲食紀錄'}</li>
               <li>活動 {cur.active} 大卡：{cur.activeSource === 'phone' ? '用你填的手機活動熱量（通常已包含有戴手錶的運動）' : '沒填手機活動熱量，用當天訓練推估'}</li>
               {cur.workouts.map((x, i) => (
                 <li key={i}>{x.name} {x.min ?? '—'} 分：{x.kcal != null ? `約 ${x.kcal} 大卡（MET ${x.met}，Compendium ${x.code} ${x.label}）` : x.min ? '這類運動不估算' : '沒有上課分鐘，不估算'}</li>

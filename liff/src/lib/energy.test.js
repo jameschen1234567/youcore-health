@@ -49,12 +49,14 @@ describe('每日收支', () => {
       .toMatchObject({ bmr: 1650, bmrSource: 'watch', burn: 1650, balance: 250 })
     expect(dayBalance({ bmr: 1708, intake: 1900, activity: undefined, workouts: [] })).toMatchObject({ bmrSource: 'formula' })
   })
-  it('沒在 App 記飲食才用健康 App 的膳食能量', () => {
-    expect(dayBalance({ bmr: 1708, intake: null, activity: { active_kcal: 600, diet_kcal: 2100 }, workouts }))
-      .toMatchObject({ intake: 2100, intakeSource: 'health', balance: -208 })
-    expect(dayBalance({ bmr: 1708, intake: 1900, activity: { active_kcal: 600, diet_kcal: 2100 }, workouts }))
-      .toMatchObject({ intake: 1900, intakeSource: 'app' })
-    expect(dayBalance({ bmr: 1708, intake: null, activity: { active_kcal: 600 }, workouts })).toMatchObject({ intake: null, intakeSource: null, balance: null })
+  it('手錶靜息能量不到公式 8 成就改用公式', () => {
+    expect(dayBalance({ bmr: 1708, intake: 1900, activity: { active_kcal: 600, resting_kcal: 281 }, workouts }))
+      .toMatchObject({ bmr: 1708, bmrSource: 'formula', watchKcal: 281, watchLow: true, burn: 2308 })
+    expect(dayBalance({ bmr: 1708, intake: 1900, activity: { resting_kcal: 1367 }, workouts: [] })).toMatchObject({ bmr: 1367, bmrSource: 'watch', watchLow: false })
+    expect(dayBalance({ bmr: 1708, intake: 1900, activity: { resting_kcal: 1366 }, workouts: [] })).toMatchObject({ bmr: 1708, watchLow: true })
+  })
+  it('攝取只算宥芯記的飲食', () => {
+    expect(dayBalance({ bmr: 1708, intake: null, activity: { active_kcal: 600, diet_kcal: 2100 }, workouts })).toMatchObject({ intake: null, balance: null })
   })
   it('沒有基礎代謝就不算收支', () => {
     expect(dayBalance({ bmr: null, intake: 1900, activity: undefined, workouts: [] })).toMatchObject({ burn: null, balance: null })

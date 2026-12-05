@@ -59,7 +59,7 @@ export default function HealthSyncCard({ profile, nutrition, onSynced }) {
       <h2>iPhone 自動同步</h2>
       {!st && !token && (
         <>
-          <p className="small">按 2 下就能設定，之後把「健康」App 的{nutrition ? '步數、活動能量、靜息能量、膳食能量、' : ''}安靜心率直接傳上來，不用再手動填。</p>
+          <p className="small">按 2 下就能設定，之後把「健康」App 的{nutrition ? '步數、活動能量、靜息能量、' : ''}安靜心率直接傳上來，不用再手動填。</p>
           <button className="btn primary" disabled={busy} onClick={issue}>{busy ? '產生中…' : '開始設定'}</button>
         </>
       )}
@@ -103,7 +103,7 @@ export default function HealthSyncCard({ profile, nutrition, onSynced }) {
           </ol>
         </details>
       )}
-      {st && !nutrition && <p className="muted small">目前只會存安靜心率；步數、活動、靜息與膳食能量要等教練開放熱量功能才會存。</p>}
+      {st && !nutrition && <p className="muted small">目前只會存安靜心率；步數、活動與靜息能量要等教練開放熱量功能才會存。</p>}
       {st && !token && (
         <div className="row">
           <button className="btn ghost" disabled={busy} onClick={issue}>重新產生同步碼</button>
