@@ -7,6 +7,8 @@ import { supabase } from './supabase'
 import { demoList, demoSet } from './api'
 
 export const REST_RANGE = [30, 120]
+/** 客人可補填幾天內的安靜心跳（資料庫 0045 同步限制） */
+export const REST_BACK_DAYS = 365
 export const HR_RANGE = [40, 230]
 
 export const ZONES = [
@@ -70,5 +72,12 @@ export async function saveRestingHr(profileId, measured_on, bpm) {
   }
   const { error } = await supabase.from('resting_hr')
     .upsert({ profile_id: profileId, measured_on, bpm: n, source: 'manual' }, { onConflict: 'profile_id,measured_on' })
+  if (error) throw error
+}
+
+/** 刪掉某一天的安靜心跳 */
+export async function deleteRestingHr(profileId, measured_on) {
+  if (DEMO) return demoSet(`rhr:${profileId}`, demoList(`rhr:${profileId}`).filter((r) => r.measured_on !== measured_on))
+  const { error } = await supabase.from('resting_hr').delete().eq('profile_id', profileId).eq('measured_on', measured_on)
   if (error) throw error
 }

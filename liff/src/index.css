@@ -473,6 +473,11 @@ fieldset.plain { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 .rhr-form { display: flex; gap: 8px; align-items: center; }
 .rhr-form input { width: 96px; }
 .rhr-form input[aria-label="會員編號"] { width: 160px; }
+.rhr-form.wrap { flex-wrap: wrap; margin-top: 8px; }
+.rhr-form input[type=date] { width: 150px; }
+.rhr-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.rhr-list li { display: flex; align-items: center; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line, #eee); }
+.rhr-list li span { flex: 1; }
 .set-hr { display: inline-flex; align-items: center; gap: 4px; }
 .zone-tag.sm { font-size: 0.7rem; padding: 0 5px; border-radius: 4px; }
 
