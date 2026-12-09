@@ -1,0 +1,262 @@
+// 動作分析（只給管理員）：客戶頁的紀錄卡片＋分析工具頁 /admin/client/:id/motion
+// 影片只在瀏覽器裡跑 MediaPipe，不上傳；只存數字、勾選與備註。門檻還沒定，所以不顯示紅黃綠。
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { EXERCISES, MANUAL_CHECKS, VIEWS, analyzeMotion, fmtMetric, metricsFor } from '../../lib/motion'
+import { analyzeVideo, detect, drawPose, frameAt, getLandmarker } from '../../lib/pose'
+import { deleteMotion, listMotion, saveMotion } from '../../lib/motionApi'
+import { getProfileInfo } from '../../lib/training'
+import { todayTaipei } from '../../lib/homework'
+import { fmtDate } from '../../lib/format'
+
+const EX_VIEWS = { squat: ['side', 'front'], press: ['side', 'front'], deadlift: ['side'] }
+
+/** 客戶頁卡片：歷次分析 */
+export default function AdminMotion({ profileId }) {
+  const navigate = useNavigate()
+  const [rows, setRows] = useState(null)
+  const load = () => listMotion(profileId).then(setRows).catch(() => setRows(false))
+  useEffect(() => { load() }, [profileId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function remove(r) {
+    if (!window.confirm(`刪掉 ${fmtDate(r.recorded_on)} ${EXERCISES[r.exercise]} 的分析？`)) return
+    await deleteMotion(profileId, r.id); load()
+  }
+
+  return (
+    <section className="card">
+      <div className="row spread head-row">
+        <h2>動作分析</h2>
+        <button className="btn primary" onClick={() => navigate(`/admin/client/${profileId}/motion`)}>＋ 分析影片</button>
+      </div>
+      {rows === false && <p className="error small">載入失敗</p>}
+      {rows?.length === 0 && <p className="muted small">還沒有分析紀錄。深蹲、站姿肩推、硬舉可以分析；影片不會上傳。</p>}
+      {rows?.map((r) => {
+        const list = metricsFor(r.exercise, r.view) ?? []
+        const checks = MANUAL_CHECKS[r.exercise] ?? []
+        return (
+          <details key={r.id} className="toggle motion-rec">
+            <summary>
+              <b>{fmtDate(r.recorded_on)}</b> {EXERCISES[r.exercise]}・{VIEWS[r.view]}{r.load_kg != null ? `・${r.load_kg} kg` : ''}・{r.reps.length} 下
+            </summary>
+            <table className="motion-table small">
+              <thead><tr><th>項目</th><th>中位數</th></tr></thead>
+              <tbody>
+                {list.map((m) => <tr key={m.key}><td>{m.code ? `${m.code} ` : ''}{m.label}{m.est ? '（估計）' : ''}</td><td>{fmtMetric(r.summary?.[m.key], m)}</td></tr>)}
+                {checks.map((c) => <tr key={c.key}><td>{c.key} {c.label}</td><td>{r.checks?.[c.key] === true ? '有做到' : r.checks?.[c.key] === false ? '沒做到' : '未勾'}</td></tr>)}
+              </tbody>
+            </table>
+            {r.note && <p className="small">備註：{r.note}</p>}
+            <button className="link-btn danger-text small" onClick={() => remove(r)}>刪除</button>
+          </details>
+        )
+      })}
+    </section>
+  )
+}
+
+/** 分析工具頁 */
+export function MotionTool() {
+  const { id: profileId } = useParams()
+  const navigate = useNavigate()
+  const [info, setInfo] = useState(null)
+  const [exercise, setExercise] = useState('squat')
+  const [view, setView] = useState('side')
+  const [day, setDay] = useState(todayTaipei())
+  const [load, setLoad] = useState('')
+  const [src, setSrc] = useState(null) // { url, name, recorded? }
+  const [mode, setMode] = useState('idle') // idle | live | recording | analyzing | done
+  const [progress, setProgress] = useState(0)
+  const [err, setErr] = useState('')
+  const [frames, setFrames] = useState(null)
+  const [result, setResult] = useState(null)
+  const [checks, setChecks] = useState({})
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const videoRef = useRef(null), canvasRef = useRef(null), liveRef = useRef({})
+
+  useEffect(() => { getProfileInfo(profileId).then(setInfo).catch(() => setInfo({})) }, [profileId])
+  useEffect(() => () => stopLive(), [])
+  useEffect(() => { if (!EX_VIEWS[exercise].includes(view)) setView(EX_VIEWS[exercise][0]) }, [exercise, view])
+  // 換動作或角度：已經有骨架資料就直接重算
+  useEffect(() => { if (frames) setResult(analyzeMotion(frames, { exercise, view, heightCm: info?.height_cm })) }, [frames, exercise, view, info])
+
+  function pickFile(e) {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    stopLive(); reset()
+    setSrc({ url: URL.createObjectURL(f), name: f.name })
+  }
+  function reset() { setFrames(null); setResult(null); setErr(''); setProgress(0); setMode('idle') }
+
+  // ── 即時鏡頭＋錄影 ──
+  async function startLive() {
+    reset(); setSrc(null)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } })
+      liveRef.current.stream = stream
+      const v = videoRef.current
+      v.srcObject = stream; v.muted = true; await v.play()
+      setMode('live')
+      const lm = await getLandmarker('lite')
+      const loop = () => {
+        if (!liveRef.current.stream) return
+        const c = canvasRef.current
+        if (v.videoWidth && c) {
+          c.width = v.videoWidth; c.height = v.videoHeight
+          try { drawPose(c.getContext('2d'), detect(lm, v, v.videoWidth, v.videoHeight)) } catch { /* 單格失敗略過 */ }
+        }
+        liveRef.current.raf = requestAnimationFrame(loop)
+      }
+      loop()
+    } catch {
+      setErr('打不開鏡頭：請允許相機權限。LINE 裡打不開的話，改用 Safari／Chrome 開後台。')
+      stopLive()
+    }
+  }
+  function startRec() {
+    const { stream } = liveRef.current
+    if (!stream || typeof MediaRecorder === 'undefined') return setErr('這個瀏覽器不支援錄影，請改用「選影片」。')
+    const type = ['video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
+    const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined)
+    const chunks = []
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+    rec.onstop = () => {
+      const blob = new Blob(chunks, { type: rec.mimeType || 'video/mp4' })
+      stopLive()
+      setSrc({ url: URL.createObjectURL(blob), name: `motion_${day}.${(rec.mimeType || '').includes('webm') ? 'webm' : 'mp4'}`, recorded: true })
+      setMode('idle')
+    }
+    liveRef.current.rec = rec
+    rec.start(); setMode('recording')
+  }
+  function stopRec() { liveRef.current.rec?.state === 'recording' && liveRef.current.rec.stop() }
+  function stopLive() {
+    const L = liveRef.current
+    cancelAnimationFrame(L.raf)
+    L.stream?.getTracks().forEach((t) => t.stop())
+    L.stream = null
+    if (videoRef.current) videoRef.current.srcObject = null
+    canvasRef.current?.getContext('2d').clearRect(0, 0, canvasRef.current.width, canvasRef.current.height)
+  }
+
+  // ── 分析影片 ──
+  async function run() {
+    const v = videoRef.current
+    if (!v || !src) return
+    setMode('analyzing'); setErr(''); setProgress(0)
+    try {
+      if (v.readyState < 1) await new Promise((ok) => v.addEventListener('loadedmetadata', ok, { once: true }))
+      if (!Number.isFinite(v.duration)) { v.currentTime = 1e9; await new Promise((ok) => v.addEventListener('durationchange', ok, { once: true })) } // 錄影檔有時沒有長度
+      const { frames: fr } = await analyzeVideo(v, { onProgress: setProgress })
+      setFrames(fr); v.currentTime = 0; setMode('done')
+    } catch (e) {
+      console.error(e)
+      setErr('分析失敗：模型下載不了或影片格式不支援。請確認網路，或換一支影片。'); setMode('idle')
+    }
+  }
+
+  // 播放時把骨架疊上去
+  useEffect(() => {
+    const v = videoRef.current, c = canvasRef.current
+    if (!v || !c || !frames || mode !== 'done') return
+    c.width = v.videoWidth; c.height = v.videoHeight
+    const draw = () => drawPose(c.getContext('2d'), frameAt(frames, v.currentTime)?.lm)
+    let raf = 0
+    const tick = () => { draw(); raf = requestAnimationFrame(tick) }
+    tick()
+    v.addEventListener('seeked', draw)
+    return () => { cancelAnimationFrame(raf); v.removeEventListener('seeked', draw) }
+  }, [frames, mode])
+
+  async function save() {
+    setBusy(true); setErr('')
+    try {
+      await saveMotion({ profile_id: profileId, exercise, view, recorded_on: day, load_kg: load, reps: result.reps, summary: { ...result.summary, _info: result.info }, checks, note })
+      navigate(`/admin/client/${profileId}`)
+    } catch { setErr('儲存失敗，請稍後再試'); setBusy(false) }
+  }
+
+  const list = metricsFor(exercise, view) ?? []
+  const live = mode === 'live' || mode === 'recording'
+  return (
+    <main className="page">
+      <button className="back" onClick={() => navigate(`/admin/client/${profileId}`)}>‹ 回客戶頁</button>
+      <h1>動作分析</h1>
+      <p className="muted small">影片只在這台裝置分析，不會上傳；只儲存數字。數字是估計值，評分門檻還沒定。</p>
+
+      <section className="card">
+        <div className="chips">{Object.entries(EXERCISES).map(([k, l]) => <button key={k} className={`chip ${exercise === k ? 'on' : ''}`} onClick={() => setExercise(k)}>{l}</button>)}</div>
+        <div className="chips motion-gap">{EX_VIEWS[exercise].map((k) => <button key={k} className={`chip ${view === k ? 'on' : ''}`} onClick={() => setView(k)}>{VIEWS[k]}</button>)}</div>
+        <div className="rhr-form wrap">
+          <input className="search" type="date" value={day} max={todayTaipei()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="拍攝日期" />
+          <input className="search" type="number" inputMode="decimal" min="0" max="500" value={load} onChange={(e) => setLoad(e.target.value)} placeholder="重量 kg" aria-label="重量（公斤）" />
+        </div>
+        <p className="muted small">{info?.height_cm ? `身高 ${info.height_cm} cm（用來換算公分）` : '客人沒填身高：公分的項目算不出來，角度和秒數照算。'}</p>
+        <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度、全身含腳底入鏡；側面要與身體呈 90 度。</p>
+      </section>
+
+      <section className="card">
+        <div className="row motion-gap">
+          <label className="btn">選影片<input type="file" accept="video/*" hidden onChange={pickFile} /></label>
+          {!live && <button className="btn" onClick={startLive}>開鏡頭</button>}
+          {mode === 'live' && <button className="btn primary" onClick={startRec}>● 開始錄影</button>}
+          {mode === 'recording' && <button className="btn primary" onClick={stopRec}>■ 停止並分析</button>}
+          {live && <button className="btn ghost" onClick={() => { stopLive(); setMode('idle') }}>關鏡頭</button>}
+        </div>
+        <div className="motion-stage">
+          <video ref={videoRef} src={live ? undefined : src?.url} playsInline controls={mode === 'done'} preload="auto" onLoadedData={() => src?.recorded && mode === 'idle' && run()} />
+          <canvas ref={canvasRef} />
+        </div>
+        {live && <p className="muted small">{mode === 'recording' ? '錄影中…' : '鏡頭畫面上的骨架是即時預覽（快速模型）；錄完會用精準模型重新分析。'}</p>}
+        {src && mode === 'idle' && !src.recorded && <button className="btn primary" onClick={run}>開始分析</button>}
+        {src?.recorded && <a className="link-btn small" href={src.url} download={src.name}>把剛錄的影片存到這台裝置</a>}
+        {mode === 'analyzing' && <p className="small">分析中… {Math.round(progress * 100)}%（第一次要下載模型，會比較久）</p>}
+        {err && <p className="error small">{err}</p>}
+      </section>
+
+      {result && (
+        <section className="card">
+          <h2>結果：{EXERCISES[exercise]}・{VIEWS[view]}</h2>
+          {result.info.error === 'NO_POSE' && <p className="error small">影片裡抓不到人，請確認全身入鏡。</p>}
+          {!result.info.error && result.reps.length === 0 && <p className="error small">沒切出完整的一下。請確認動作和角度選對了，影片要包含完整的起點和終點。</p>}
+          {result.reps.length > 0 && (
+            <>
+              <p className="muted small">
+                共 {result.reps.length} 下{result.info.side ? `・看的是${result.info.side === 'left' ? '左' : '右'}側` : ''}・比例尺：{result.info.scale === 'height' ? '身高換算' : '無（沒身高或沒有站直的畫面）'}
+              </p>
+              <div className="chips">
+                {result.reps.map((r) => <button key={r.n} className="chip" onClick={() => { const v = videoRef.current; v.pause(); v.currentTime = r.start_t }}>第 {r.n} 下</button>)}
+              </div>
+              <div className="motion-scroll">
+                <table className="motion-table small">
+                  <thead><tr><th>項目</th><th>中位數</th>{result.reps.map((r) => <th key={r.n}>#{r.n}</th>)}</tr></thead>
+                  <tbody>
+                    {list.map((m) => (
+                      <tr key={m.key}>
+                        <td title={m.hint}>{m.code ? `${m.code} ` : ''}{m.label}{m.est ? '（估計）' : ''}{m.hint && <span className="muted"><br />{m.hint}</span>}</td>
+                        <td><b>{fmtMetric(result.summary[m.key], m)}</b></td>
+                        {result.reps.map((r) => <td key={r.n}>{fmtMetric(r[m.key], m)}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <h3 className="small">教練勾選（影片量不到的項目）</h3>
+              {(MANUAL_CHECKS[exercise] ?? []).map((c) => (
+                <div key={c.key} className="row motion-gap small">
+                  <span className="motion-check-label">{c.key} {c.label}</span>
+                  {[[true, '有做到'], [false, '沒做到']].map(([v, l]) => (
+                    <button key={l} className={`chip ${checks[c.key] === v ? 'on' : ''}`} onClick={() => setChecks({ ...checks, [c.key]: checks[c.key] === v ? undefined : v })}>{l}</button>
+                  ))}
+                </div>
+              ))}
+              <textarea className="search motion-note" rows="3" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="備註（例如：第 3 下膝蓋內夾）" />
+              <button className="btn primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存到客人紀錄'}</button>
+            </>
+          )}
+        </section>
+      )}
+    </main>
+  )
+}
