@@ -19,6 +19,8 @@ import { getTarget } from '../lib/selfTraining'
 import { isMember } from '../lib/homework'
 import { isShareLoad } from '../lib/load'
 import TrainingLoadCard from '../components/TrainingLoadCard'
+import PerfCard from '../components/PerfCard'
+import { listPerf } from '../lib/perfApi'
 
 export default function Training() {
   const { profile } = useAuth()
@@ -26,6 +28,7 @@ export default function Training() {
   const [error, setError] = useState(false)
 
   const [rhr, setRhr] = useState(null)
+  const [perf, setPerf] = useState([])
   const [syncTick, setSyncTick] = useState(0)
   const [target, setTarget] = useState(null)
   const member = isMember(profile)
@@ -38,6 +41,7 @@ export default function Training() {
       .then(([body, sessions, exercises, info]) => setData({ body, sessions, exercises, info, age: ageFrom(info?.birthday) }))
       .catch(() => setError(true))
     reloadRhr()
+    listPerf(profile.id).then(setPerf).catch(() => setPerf([]))
     if (member) reloadTarget()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.id, member])
@@ -65,6 +69,7 @@ export default function Training() {
         </section>
       )}
       {data && data.body.length > 0 && <BodyChartCard rows={data.body} target={member ? target?.target_weight_kg : null} info={data.info} age={data.age} />}
+      {perf.length > 0 && <PerfCard rows={perf} />}
       {data && data.sessions.length > 0 && <StrengthChartCard sessions={data.sessions} exercises={data.exercises} body={data.body} info={data.info} age={data.age} />}
       {data && data.sessions.length > 0 && <SessionList sessions={data.sessions} exercises={data.exercises} age={data.age} />}
     </main>

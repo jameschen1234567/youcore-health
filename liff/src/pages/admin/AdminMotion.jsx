@@ -74,6 +74,8 @@ export function MotionTool() {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [quality, setQuality] = useState(defaultQuality)
+  const [showAng, setShowAng] = useState(false)
+  const angRef = useRef(false); angRef.current = showAng
   const [cam, setCam] = useState('environment') // environment＝後鏡頭、user＝前鏡頭
   const [used, setUsed] = useState(null) // { q: 'quick' | 'precise' | 'live', sec }
   const videoRef = useRef(null), canvasRef = useRef(null), liveRef = useRef({})
@@ -109,7 +111,7 @@ export function MotionTool() {
           if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight }
           try {
             const p = detect(lm, v, v.videoWidth, v.videoHeight)
-            drawPose(c.getContext('2d'), p)
+            drawPose(c.getContext('2d'), p, { angles: angRef.current })
             const L = liveRef.current
             if (L.recFrames) L.recFrames.push({ t: Math.round(performance.now() - L.recStart) / 1000, lm: p })
           } catch { /* 單格失敗略過 */ }
@@ -176,7 +178,7 @@ export function MotionTool() {
     if (!v || !c || !frames || mode !== 'done') return
     const draw = () => {
       if (v.videoWidth && c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight }
-      drawPose(c.getContext('2d'), frameAt(frames, v.currentTime)?.lm)
+      drawPose(c.getContext('2d'), frameAt(frames, v.currentTime)?.lm, { angles: angRef.current })
     }
     let raf = 0
     const tick = () => { draw(); raf = requestAnimationFrame(tick) }
@@ -211,7 +213,7 @@ export function MotionTool() {
         <p className="muted small">{info?.height_cm ? `身高 ${info.height_cm} cm（用來換算公分）` : '客人沒填身高：公分的項目算不出來，角度和秒數照算。'}</p>
         <div className="chips motion-gap">
           <span className="small">分析模式</span>
-          {Object.entries(QUALITY).map(([k, q]) => <button key={k} className={`chip ${quality === k ? 'on' : ''}`} onClick={() => setQuality(k)}>{q.label}</button>)}
+          {Object.entries(QUALITY).filter(([k]) => k !== 'test').map(([k, q]) => <button key={k} className={`chip ${quality === k ? 'on' : ''}`} onClick={() => setQuality(k)}>{q.label}</button>)}
         </div>
         <p className="muted small">快速：輕量模型、每秒 15 格，手機用；精準：完整模型、每秒 30 格，電腦或要存正式紀錄時用。</p>
         <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度、全身含腳底入鏡；側面要與身體呈 90 度。</p>
@@ -229,7 +231,9 @@ export function MotionTool() {
         <div className="motion-stage">
           <video ref={videoRef} src={live ? undefined : src?.url} playsInline controls={mode === 'done'} preload="auto" />
           <canvas ref={canvasRef} />
+          {(live || mode === 'done') && <AngleToggle on={showAng} onChange={setShowAng} />}
         </div>
+        {showAng && (live || mode === 'done') && <p className="muted small">{ANGLE_NOTE}</p>}
         {live && <p className="muted small">{mode === 'recording' ? '錄影中…' : '鏡頭畫面上的骨架是即時預覽；錄完會直接用錄影時的骨架出結果。'}</p>}
         {src && mode === 'idle' && <button className="btn primary" onClick={() => run()}>開始分析（{QUALITY[quality].label}）</button>}
         {mode === 'done' && used && (
@@ -287,4 +291,10 @@ export function MotionTool() {
       )}
     </main>
   )
+}
+
+export const ANGLE_NOTE = '角度是畫面上的 2D 角度：側拍≈矢狀面、正拍≈額狀面。黃色＝人體左側、藍色＝人體右側；關節角 180°＝打直，軀幹＝與鉛直線夾角，肩線／骨盆＝與水平線夾角。'
+
+export function AngleToggle({ on, onChange }) {
+  return <button type="button" className={`motion-ang ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => onChange(!on)}>角度 {on ? '開' : '關'}</button>
 }

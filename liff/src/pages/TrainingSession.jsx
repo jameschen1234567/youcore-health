@@ -9,6 +9,8 @@ import SessionHeart from '../components/SessionHeart'
 import MediaCard from '../components/MediaCard'
 import { listMedia, signedUrls } from '../lib/media'
 import { isMember } from '../lib/homework'
+import { listPerf } from '../lib/perfApi'
+import { TESTS, fmtVal } from '../lib/jump'
 
 export default function TrainingSession() {
   const { sessionId } = useParams()
@@ -16,6 +18,8 @@ export default function TrainingSession() {
   const navigate = useNavigate()
   const [data, setData] = useState(undefined)
   const [media, setMedia] = useState({ rows: [], urls: {} })
+  const [perf, setPerf] = useState([])
+  useEffect(() => { listPerf(profile.id).then(setPerf).catch(() => {}) }, [profile.id])
 
   useEffect(() => {
     if (!isMember(profile)) return
@@ -37,6 +41,16 @@ export default function TrainingSession() {
           <h1>{fmtDay(data.session.session_date)} 訓練</h1>
           {data.session.note && <p className="muted">{data.session.note}</p>}
           <SessionHeart s={data.session} age={data.age} />
+          {perf.some((r) => r.tested_on === data.session.session_date) && (
+            <section className="card">
+              <h2>這天的快速檢測</h2>
+              <ul className="small">
+                {perf.filter((r) => r.tested_on === data.session.session_date).map((r) => (
+                  <li key={r.id}>{TESTS[r.test].label}：<b>{fmtVal(r.best?.[TESTS[r.test].main], TESTS[r.test].main)}</b></li>
+                ))}
+              </ul>
+            </section>
+          )}
           {media.rows.length > 0 && (
             <section className="card">
               <h2>這次的影像紀錄</h2>

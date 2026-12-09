@@ -59,6 +59,8 @@ const seek = (v, t) => new Promise((ok) => {
 export const QUALITY = {
   quick: { label: '快速', model: 'lite', fps: 15 },
   precise: { label: '精準', model: 'full', fps: 30 },
+  // 快速檢測：每一格都要（慢動作影片可到 240 fps）；不支援邊播邊分析時退回每秒 60 格
+  test: { label: '逐格', model: 'full', fps: 240, seekFps: 60 },
 }
 export const defaultQuality = () => (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 'quick' : 'precise')
 
@@ -77,7 +79,7 @@ export async function analyzeVideo(video, { quality = 'precise', onProgress, sig
   })
   if (frames && frames.length >= Math.min(10, dur * q.fps * 0.5)) { console.info('[pose] play', frames.length); return { frames, W, H, method: 'play' } }
   console.info('[pose] 改用逐格跳轉')
-  return { frames: await seekThrough(video, lm, { W, H, dur, step, onProgress, signal }), W, H, method: 'seek' }
+  return { frames: await seekThrough(video, lm, { W, H, dur, step: 1 / (q.seekFps ?? q.fps), onProgress, signal }), W, H, method: 'seek' }
 }
 
 function playThrough(video, lm, { W, H, dur, step, onProgress, signal }) {
@@ -105,7 +107,7 @@ function playThrough(video, lm, { W, H, dur, step, onProgress, signal }) {
         const ms = performance.now() - t0
         cost = cost == null ? ms : cost * 0.8 + ms * 0.2
         // 每秒能辨識幾格 × 0.7 安全係數 ÷ 每秒要取幾格 = 可以播多快
-        video.playbackRate = Math.min(4, Math.max(0.25, ((1000 / Math.max(cost, 5)) * 0.7 * step)))
+        video.playbackRate = Math.min(4, Math.max(0.0625, ((1000 / Math.max(cost, 5)) * 0.7 * step)))
         onProgress?.(Math.min(1, t / dur))
       }
       video.requestVideoFrameCallback(onFrame)
@@ -133,7 +135,7 @@ async function seekThrough(video, lm, { W, H, dur, step, onProgress, signal }) {
 }
 
 /** 在 canvas 畫骨架（線條顏色可依側別區分） */
-export function drawPose(ctx, lm, { color = '#7CD992', joint = '#fff' } = {}) {
+export function drawPose(ctx, lm, { color = '#7CD992', joint = '#fff', angles = false } = {}) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   if (!lm) return
   const r = Math.max(3, ctx.canvas.width / 200)
@@ -147,6 +149,54 @@ export function drawPose(ctx, lm, { color = '#7CD992', joint = '#fff' } = {}) {
   for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]) {
     if ((lm[i].v ?? 1) < 0.3) continue
     ctx.beginPath(); ctx.arc(lm[i].x, lm[i].y, r, 0, Math.PI * 2); ctx.fill()
+  }
+  if (angles) drawAngles(ctx, lm)
+}
+
+const ANG_JOINTS = [
+  // [近端, 關節, 遠端, 名稱]；左右各一（MediaPipe 的 left＝人體左側）
+  [23, 11, 13, '肩'], [11, 13, 15, '肘'], [11, 23, 25, '髖'], [23, 25, 27, '膝'], [25, 27, 31, '踝'],
+]
+const deg = (a, b, c) => {
+  const v1 = [a.x - b.x, a.y - b.y], v2 = [c.x - b.x, c.y - b.y]
+  const n = Math.hypot(...v1) * Math.hypot(...v2)
+  return n ? (Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / n))) * 180) / Math.PI : null
+}
+
+/**
+ * 在骨架上標出畫面中的 2D 角度：側拍≈矢狀面、正拍≈額狀面
+ * 關節角＝三點夾角（180＝打直）；軀幹＝肩中點－髖中點與鉛直線夾角；肩線／骨盆線＝與水平線夾角
+ */
+export function drawAngles(ctx, lm) {
+  if (!lm) return
+  const fs = Math.max(12, Math.round(ctx.canvas.width / 28))
+  ctx.font = `bold ${fs}px system-ui, sans-serif`
+  ctx.textBaseline = 'middle'
+  const label = (x, y, text, color) => {
+    const w = ctx.measureText(text).width + fs * 0.5
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x, y - fs * 0.65, w, fs * 1.3)
+    ctx.fillStyle = color; ctx.fillText(text, x + fs * 0.25, y)
+  }
+  const ok = (...i) => i.every((k) => (lm[k].v ?? 1) >= 0.5)
+  for (const side of [0, 1]) {
+    const color = side === 0 ? '#FFD166' : '#7FDBFF'
+    const off = side === 0 ? fs * 0.6 : -fs * 3.6
+    for (const [a, b, c, name] of ANG_JOINTS) {
+      const [A, B, C] = [a + side, b + side, c + side]
+      if (!ok(A, B, C)) continue
+      const d = deg(lm[A], lm[B], lm[C])
+      if (d != null) label(lm[B].x + off, lm[B].y, `${name}${Math.round(d)}°`, color)
+    }
+  }
+  if (ok(11, 12, 23, 24)) {
+    const sh = { x: (lm[11].x + lm[12].x) / 2, y: (lm[11].y + lm[12].y) / 2 }
+    const hp = { x: (lm[23].x + lm[24].x) / 2, y: (lm[23].y + lm[24].y) / 2 }
+    const trunk = (Math.atan2(Math.abs(sh.x - hp.x), hp.y - sh.y) * 180) / Math.PI
+    const tilt = (a, b) => Math.round((Math.atan2(lm[b].y - lm[a].y, Math.abs(lm[b].x - lm[a].x)) * 180) / Math.PI * 10) / 10
+    label((sh.x + hp.x) / 2 + fs * 0.6, (sh.y + hp.y) / 2, `軀幹${Math.round(trunk)}°`, '#fff')
+    // 正拍才有意義的肩線、骨盆線傾斜（兩點水平距離夠大才顯示）
+    if (Math.abs(lm[11].x - lm[12].x) > fs * 2) label(sh.x - fs * 2, sh.y - fs * 1.4, `肩線${tilt(12, 11)}°`, '#fff')
+    if (Math.abs(lm[23].x - lm[24].x) > fs * 2) label(hp.x - fs * 2, hp.y + fs * 1.4, `骨盆${tilt(24, 23)}°`, '#fff')
   }
 }
 

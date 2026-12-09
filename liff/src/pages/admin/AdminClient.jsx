@@ -32,6 +32,7 @@ import { FeetEntry, InsolePanel } from './AdminFootEntry'
 import AdminAssessment from './AdminAssessment'
 import AdminLearning from './AdminLearning'
 import AdminMotion from './AdminMotion'
+import AdminTests from './AdminTests'
 
 export default function AdminClient() {
   const { id } = useParams()
@@ -65,6 +66,7 @@ export default function AdminClient() {
       <AdminBody profileId={profile.id} />
       <AdminTraining profileId={profile.id} />
       <AdminStrength profileId={profile.id} />
+      <AdminTests profileId={profile.id} />
       <AdminMotion profileId={profile.id} />
       <AdminSelfTraining profileId={profile.id} />
       <AdminTrainingLoad profileId={profile.id} />
