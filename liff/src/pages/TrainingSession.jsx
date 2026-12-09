@@ -10,7 +10,7 @@ import MediaCard from '../components/MediaCard'
 import { listMedia, signedUrls } from '../lib/media'
 import { isMember } from '../lib/homework'
 import { listPerf } from '../lib/perfApi'
-import { TESTS, fmtVal } from '../lib/jump'
+import { TESTS, fmtVal, mainKey } from '../lib/jump'
 
 export default function TrainingSession() {
   const { sessionId } = useParams()
@@ -46,7 +46,7 @@ export default function TrainingSession() {
               <h2>這天的快速檢測</h2>
               <ul className="small">
                 {perf.filter((r) => r.tested_on === data.session.session_date).map((r) => (
-                  <li key={r.id}>{TESTS[r.test].label}：<b>{fmtVal(r.best?.[TESTS[r.test].main], TESTS[r.test].main)}</b></li>
+                  <li key={r.id}>{TESTS[r.test].label}{r.view === 'front' ? '（正面）' : ''}{r.opts?.leg ? `・${r.opts.leg === 'L' ? '左' : '右'}腳` : ''}：<b>{fmtVal(r.best?.[mainKey(r.test, r.view)], mainKey(r.test, r.view))}</b></li>
                 ))}
               </ul>
             </section>

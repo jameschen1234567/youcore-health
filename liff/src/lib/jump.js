@@ -1,6 +1,7 @@
 // 快速檢測分析：CMJ／SJ／Drop Jump／坐到站（單次、連續）／連續登階
 // 輸入 MediaPipe 逐格骨架（像素座標），輸出質心速度、跳躍高度、RSI 等。定義見 docs/readiness_test_criteria_draft.md
 import { cmPerPx, median } from './motion'
+import { FRONT_KEYS, FRONT_METRIC, SLS_KEYS, SLS_METRIC, analyzeSls, frontAnalysis } from './asym'
 
 const G = 9.81
 
@@ -11,10 +12,15 @@ export const TESTS = {
   sts: { label: '坐到站（單次）', short: '坐到站', main: 'con_peak_v' },
   sts_rep: { label: '連續坐到站（耐力）', short: '連續坐站', main: 'vloss_pct', reps: true },
   stepup: { label: '連續登階', short: '登階', main: 'vloss_pct', reps: true, box: '台階高度' },
+  sls: { label: '單腳站', short: '單腳站', main: 'hold_s' },
 }
 
+/** 正面拍時的主指標（左右差或側傾，看「離 0 多遠」） */
+const FRONT_MAIN = { cmj: 'fppa_diff_land', sj: 'fppa_diff_land', dj: 'fppa_diff_land', sts: 'trunk_max', sts_rep: 'trunk_max', stepup: 'fppa_diff', sls: 'hold_s' }
+export const mainKey = (test, view = 'side') => (view === 'front' ? FRONT_MAIN[test] : TESTS[test].main)
+
 /** dir：up＝越大越好、down＝越小越好、null＝看情況 */
-export const METRIC = {
+export const METRIC_BASE = {
   height_cm: { label: '跳躍高度', unit: 'cm', dir: 'up' },
   height_com_cm: { label: '跳躍高度（質心位移法，參考）', unit: 'cm', dir: 'up' },
   ecc_peak_v: { label: '離心峰值速度', unit: 'm/s', dir: null },
@@ -56,6 +62,16 @@ export const TRIAL_KEYS = {
   sts_rep: ['con_mean_v', 'con_peak_v', 'rise_s', 'loss_pct'],
   stepup: ['con_mean_v', 'con_peak_v', 'rise_s', 'loss_pct'],
 }
+SUMMARY_KEYS.sls = SLS_KEYS
+TRIAL_KEYS.sls = ['hold_s', 'sway_range_cm', 'sway_v']
+export const METRIC = { ...METRIC_BASE, ...FRONT_METRIC, ...SLS_METRIC }
+
+const FRONT_GROUP = { cmj: 'jump', sj: 'jump', dj: 'jump', sts: 'sts', sts_rep: 'stsRep', stepup: 'stepup' }
+const FRONT_TRIAL = { cmj: 'jumpTrial', sj: 'jumpTrial', dj: 'jumpTrial', sts: 'stsTrial', sts_rep: 'stsTrial', stepup: 'stepupTrial' }
+/** 正面拍：彙總看左右指標，但跳躍的高度、坐站的速度照樣算（正面也量得到） */
+export const keysFor = (test, view = 'side') => (view === 'front' && FRONT_GROUP[test]
+  ? [...FRONT_KEYS[FRONT_GROUP[test]], ...SUMMARY_KEYS[test].slice(0, 2)] : SUMMARY_KEYS[test])
+export const trialKeysFor = (test, view = 'side') => (view === 'front' && FRONT_TRIAL[test] ? FRONT_KEYS[FRONT_TRIAL[test]] : TRIAL_KEYS[test])
 
 const r2 = (v, d = 2) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d)
 
@@ -153,7 +169,7 @@ function rises(y, amp) {
  * @param frames [{ t, lm }]（影片時間、像素座標）
  * @param opts { test, heightCm, timeScale: 'auto' | number, boxCm }
  */
-export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm = null }) {
+export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm = null, view = 'side', opts = {} }) {
   const warnings = []
   const scale = cmPerPx(frames.filter((f) => f.lm), heightCm)
   if (!scale) return { trials: [], best: {}, info: { error: '量不到比例尺：請確認有填身高，而且影片裡有全身站直、看得到腳踝的畫面。' } }
@@ -163,6 +179,12 @@ export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm 
   const coms = frames.map((f) => com(f.lm))
   const yPx = fill(coms.map((c) => c?.y ?? null)), xPx = fill(coms.map((c) => c?.x ?? null))
   if (yPx.some((v) => v == null)) return { trials: [], best: {}, info: { error: '大部分畫面抓不到人，請確認全身入鏡。' } }
+  if (test === 'sls') {
+    const k1 = typeof timeScale === 'number' ? timeScale : 1
+    const fps1 = r2(1 / (dtv / k1), 0)
+    const r = analyzeSls({ frames, t: tv.map((x) => x / k1), comX: xPx, scale, fps: fps1 }, opts)
+    return { ...r, info: { ...r.info, cm_per_px: r2(scale, 4), k: k1, fps: fps1, warnings: r.info.warnings ?? [] } }
+  }
   // 腳最低點（像素 y 越大越低）
   const foot = fill(frames.map((f) => {
     const p = f.lm
@@ -239,9 +261,10 @@ export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm 
       if (iTo - ws < 3) continue
       const height = hFlight(f.dur)
       const peakFlightY = Math.max(...y.slice(f.i0, f.i1 + 1))
-      const tr = { t: r2(f.t0 * k, 2), height_cm: r2(height, 1), flight_s: r2(f.dur, 3) }
+      const tr = { t: r2(f.t0 * k, 2), height_cm: r2(height, 1), flight_s: r2(f.dur, 3), _iw0: ws, _iTo: iTo, _iLand: f.i1 + 1, _iEnd: Math.min(n - 1, idxAt(t, f.t1 + 0.4)) }
       if (test === 'cmj') {
         const ilow = argBy(y, ws, iTo, (a, b) => a < b)
+        tr._iLow = ilow
         const iEcc = argBy(v, ws, ilow, (a, b) => a < b)
         let st = iEcc
         while (st > ws && v[st] < -0.05) st--
@@ -266,6 +289,7 @@ export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm 
         const hold = y.slice(win(t[cs], 0.5), cs + 1)
         const holdY = median(hold)
         const ilow = argBy(y, win(t[cs], 0.5), iTo, (a, b) => a < b)
+        tr._iLow = ilow
         const dip = (holdY - y[ilow]) * 100
         const still = Math.max(...v.slice(win(t[cs], 0.5), Math.max(win(t[cs], 0.5), cs - 1) + 1).map(Math.abs))
         Object.assign(tr, {
@@ -293,6 +317,7 @@ export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm 
       trials.push({
         t: r2(c.t0, 2), ct_s: r2(ct, 3), height_cm: r2(height, 1), flight_s: r2(flight.dur, 3),
         rsi: r2(height / 100 / ct), land_v: r2(-Math.min(...v.slice(Math.max(0, iL - 2), iL + 2))),
+        _iw0: c.i0, _iLow: argBy(y, c.i0, c.i1, (a, b) => a < b), _iTo: fl.i0, _iLand: c.i0, _iEnd: c.i1,
       })
     }
   } else {
@@ -306,7 +331,7 @@ export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm 
         t: r2(tv[r.i0], 2), t_end: r2(tv[r.i1], 2),
         con_mean_v: r2(dt > 0 ? (0.94 * a) / dt : null), con_peak_v: r2(Math.max(...v.slice(r.i0, r.i1 + 1))),
         rise_s: r2(dt), rise_cm: r2(a * 100, 1), fwd_cm: r2(Math.abs(x[r.i1] - x[r.i0]) * 100, 1),
-        _t3: t[i3], _t97: t[i97],
+        _t3: t[i3], _t97: t[i97], _i0: r.i0, _i1: r.i1,
       })
     }
   }
@@ -324,8 +349,11 @@ export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm 
     const last = trials.at(-1)
     best = { reps: trials.length, best_v: r2(fast), last_v: last.con_mean_v, vloss_pct: last.loss_pct, total_s: r2(last._t97 - trials[0]._t3, 1) }
   }
-  trials.forEach((tr) => { delete tr._t3; delete tr._t97 })
-  const bestClean = Object.fromEntries(Object.entries(best).filter(([k2]) => !['t', 'flight_s', 'flag', 't_end'].includes(k2)))
+  let front = null
+  if (view === 'front' && trials.length) front = frontAnalysis({ frames, t, comX: xPx, fps, scale }, test, trials)
+  trials.forEach((tr) => { for (const k2 of Object.keys(tr)) if (k2.startsWith('_')) delete tr[k2] })
+  const bestClean = Object.fromEntries(Object.entries(best).filter(([k2]) => !['t', 'flight_s', 'flag', 't_end'].includes(k2) && !k2.startsWith('_') && !(k2 in FRONT_METRIC)))
+  if (front) Object.assign(bestClean, front)
   if (!trials.length) warnings.push(TESTS[test]?.jump ? '找不到完整的起跳與落地：請確認腳底全程入鏡、鏡頭固定。' : '找不到起立／登階動作：請確認全身入鏡、鏡頭固定。')
   return {
     trials, best: bestClean,
@@ -334,12 +362,11 @@ export function analyzeTest(frames, { test, heightCm, timeScale = 'auto', boxCm 
 }
 
 /** 跟前 5 次的中位數比（rows：同一項檢測、舊到新；排除 currentId） */
-export function vsBaseline(rows, test, value, currentId = null) {
-  const key = TESTS[test].main
+export function vsBaseline(rows, test, value, currentId = null, key = TESTS[test].main) {
   const prev = rows.filter((r) => r.id !== currentId && r.best?.[key] != null).slice(-5).map((r) => r.best[key])
   if (!prev.length || value == null) return null
   const base = median(prev)
-  return { base: r2(base), n: prev.length, pct: base ? r2(((value - base) / Math.abs(base)) * 100, 1) : null }
+  return { base: r2(base), n: prev.length, diff: r2(value - base), pct: base ? r2(((value - base) / Math.abs(base)) * 100, 1) : null }
 }
 
 /** EUR＝同一天 CMJ 最高 ÷ SJ 最高 */

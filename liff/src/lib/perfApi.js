@@ -3,7 +3,7 @@ import { DEMO } from '../config'
 import { supabase } from './supabase'
 import { demoList, demoSet } from './api'
 
-const FIELDS = 'id, profile_id, test, tested_on, box_cm, trials, best, info, note, created_at'
+const FIELDS = 'id, profile_id, test, view, opts, tested_on, box_cm, trials, best, info, note, created_at'
 const byDate = (a, b) => a.tested_on.localeCompare(b.tested_on) || a.created_at.localeCompare(b.created_at)
 
 /** 舊到新 */

@@ -2,7 +2,7 @@
 // 影片只在瀏覽器裡分析，不上傳；只存數字。客人在訓練頁「身體指標」看得到自己的結果。門檻未定，不顯示紅黃綠。
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { METRIC, SUMMARY_KEYS, TESTS, TRIAL_KEYS, analyzeTest, eurOf, fmtVal, vsBaseline } from '../../lib/jump'
+import { METRIC, TESTS, analyzeTest, eurOf, fmtVal, keysFor, mainKey, trialKeysFor, vsBaseline } from '../../lib/jump'
 import { analyzeVideo, drawPose, frameAt } from '../../lib/pose'
 import { deletePerf, listPerf, savePerf } from '../../lib/perfApi'
 import { getProfileInfo } from '../../lib/training'
@@ -11,13 +11,16 @@ import PerfCard from '../../components/PerfCard'
 import { ANGLE_NOTE, AngleToggle } from './AdminMotion'
 
 const SHOOT = {
-  cmj: '側拍、全身含腳底入鏡，雙手插腰；每次跳完站穩 1～2 秒再跳下一下。',
-  sj: '側拍；蹲到約 90 度停住 2～3 秒，不要先往下沉，直接往上跳。',
-  dj: '側拍，跳台和落地點都要入鏡；落地後盡快彈起。',
-  sts: '側拍，椅子和全身都要入鏡；手交叉抱胸，用最快速度站起來，站穩再坐下。',
-  sts_rep: '側拍，椅子和全身都要入鏡；手交叉抱胸，連續用最快速度坐到站。',
-  stepup: '側拍，台階和全身都要入鏡；連續上下台階。',
+  cmj: '全身含腳底入鏡，雙手插腰；每次跳完站穩 1～2 秒再跳下一下。',
+  sj: '蹲到約 90 度停住 2～3 秒，不要先往下沉，直接往上跳。',
+  dj: '跳台和落地點都要入鏡；落地後盡快彈起。',
+  sts: '椅子和全身都要入鏡；手交叉抱胸，用最快速度站起來，站穩再坐下。',
+  sts_rep: '椅子和全身都要入鏡；手交叉抱胸，連續用最快速度坐到站。',
+  stepup: '台階和全身都要入鏡；連續上下台階，左右腳輪流上。',
+  sls: '先雙腳站好再開始錄，雙手插腰，聽口令抬起一隻腳（不要碰到支撐腳）；建議正面拍看左右晃動。每隻腳做 3 次取最好。',
 }
+const VIEW_TXT = { side: '側拍（鏡頭與身體呈 90 度）', front: '正面拍（鏡頭對著身體正前方）' }
+const FRONT_NOTE = '正面指標：膝內夾＝膝額狀面投影角，＋往內、－往外；骨盆＋＝左邊高；軀幹與質心偏移＋＝往人的左邊。2D 角度適合篩檢與同一人追蹤，不等於 3D 膝外翻。'
 
 /** 客戶頁卡片 */
 export default function AdminTests({ profileId }) {
@@ -37,7 +40,7 @@ export default function AdminTests({ profileId }) {
           <button className="btn primary" onClick={() => navigate(`/admin/client/${profileId}/tests`)}>＋ 快速檢測</button>
         </div>
         {rows === false && <p className="error small">載入失敗</p>}
-        {rows?.length === 0 && <p className="muted small">還沒有檢測紀錄。CMJ、SJ、Drop Jump、坐到站、連續登階可以分析；結果客人看得到。</p>}
+        {rows?.length === 0 && <p className="muted small">還沒有檢測紀錄。CMJ、SJ、Drop Jump、坐到站、連續登階、單腳站可以分析（側面或正面）；結果客人看得到。</p>}
       </section>
       {rows?.length > 0 && <PerfCard rows={rows} title="身體指標（客人看得到）" onDelete={remove} />}
     </>
@@ -54,6 +57,10 @@ export function TestTool() {
   const [day, setDay] = useState(todayTaipei())
   const [box, setBox] = useState('')
   const [scaleSel, setScaleSel] = useState('auto')
+  const [view, setView] = useState('side')
+  const [leg, setLeg] = useState('L')
+  const [eyes, setEyes] = useState('open')
+  const [target, setTarget] = useState(30)
   const [src, setSrc] = useState(null)
   const [mode, setMode] = useState('idle') // idle | analyzing | done
   const [progress, setProgress] = useState(0)
@@ -71,8 +78,8 @@ export function TestTool() {
     listPerf(profileId).then(setHistory).catch(() => setHistory([]))
   }, [profileId])
   useEffect(() => {
-    if (frames) setResult(analyzeTest(frames, { test, heightCm: info?.height_cm, timeScale: scaleSel === 'auto' ? 'auto' : Number(scaleSel), boxCm: box ? Number(box) : null }))
-  }, [frames, test, info, scaleSel, box])
+    if (frames) setResult(analyzeTest(frames, { test, view, opts: { leg, target }, heightCm: info?.height_cm, timeScale: scaleSel === 'auto' ? 'auto' : Number(scaleSel), boxCm: box ? Number(box) : null }))
+  }, [frames, test, view, leg, target, info, scaleSel, box])
 
   function pickFile(e) {
     const f = e.target.files?.[0]; e.target.value = ''
@@ -87,7 +94,7 @@ export function TestTool() {
     setMode('analyzing'); setErr(''); setProgress(0)
     try {
       if (v.readyState < 1) await new Promise((ok) => v.addEventListener('loadedmetadata', ok, { once: true }))
-      const { frames: fr } = await analyzeVideo(v, { quality: 'test', onProgress: setProgress })
+      const { frames: fr } = await analyzeVideo(v, { quality: test === 'sls' ? 'precise' : 'test', onProgress: setProgress })
       setFrames(fr); v.pause(); v.currentTime = 0; setMode('done')
     } catch (e) {
       console.error(e)
@@ -111,14 +118,18 @@ export function TestTool() {
   async function save() {
     setBusy(true); setErr('')
     try {
-      await savePerf({ profile_id: profileId, test, tested_on: day, box_cm: TESTS[test].box ? box : null, trials: result.trials, best: result.best, info: result.info, note })
+      await savePerf({ profile_id: profileId, test, view, opts: test === 'sls' ? { leg, eyes, target } : {}, tested_on: day, box_cm: TESTS[test].box ? box : null, trials: result.trials, best: result.best, info: result.info, note })
       navigate(`/admin/client/${profileId}`)
     } catch { setErr('儲存失敗，請稍後再試'); setBusy(false) }
   }
 
   const T = TESTS[test]
-  const same = history.filter((r) => r.test === test && r.tested_on <= day)
-  const cmp = result?.best ? vsBaseline(same, test, result.best[T.main]) : null
+  const mk = mainKey(test, view)
+  const sameKind = (r) => r.test === test && (r.view ?? 'side') === view && (test !== 'sls' || (r.opts?.leg === leg && r.opts?.eyes === eyes))
+  const same = history.filter((r) => sameKind(r) && r.tested_on <= day)
+  const cmp = result?.best ? vsBaseline(same, test, result.best[mk], null, mk) : null
+  const other = test === 'sls' ? history.filter((r) => r.test === 'sls' && r.tested_on === day && r.opts?.leg !== leg && r.opts?.eyes === eyes).at(-1) : null
+  const keys = keysFor(test, view), tkeys = trialKeysFor(test, view)
   const eur = result?.trials.length && (test === 'cmj' || test === 'sj')
     ? eurOf([...history, { test, tested_on: day, best: result.best }], day) : null
 
@@ -139,8 +150,20 @@ export function TestTool() {
           <span className="small">慢動作倍率</span>
           {[['auto', '自動'], ['1', '1×'], ['2', '2×'], ['4', '4×'], ['8', '8×']].map(([k, l]) => <button key={k} className={`chip ${scaleSel === k ? 'on' : ''}`} onClick={() => setScaleSel(k)}>{l}</button>)}
         </div>
-        <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度。{SHOOT[test]}</p>
-        {!T.jump && <p className="muted small">坐到站、登階用一般錄影就可以；如果用慢動作拍，請手動選倍率（自動判斷只適用跳躍類）。</p>}
+        <div className="chips motion-gap">
+          <span className="small">拍攝角度</span>
+          {['side', 'front'].map((k) => <button key={k} className={`chip ${view === k ? 'on' : ''}`} onClick={() => setView(k)}>{k === 'side' ? '側面' : '正面（左右不對稱）'}</button>)}
+        </div>
+        {test === 'sls' && (
+          <div className="chips motion-gap">
+            {[['L', '左腳站'], ['R', '右腳站']].map(([k, l]) => <button key={k} className={`chip ${leg === k ? 'on' : ''}`} onClick={() => setLeg(k)}>{l}</button>)}
+            {[['open', '睜眼'], ['closed', '閉眼']].map(([k, l]) => <button key={k} className={`chip ${eyes === k ? 'on' : ''}`} onClick={() => setEyes(k)}>{l}</button>)}
+            {[10, 30].map((k) => <button key={k} className={`chip ${target === k ? 'on' : ''}`} onClick={() => setTarget(k)}>{k} 秒</button>)}
+          </div>
+        )}
+        <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度、{VIEW_TXT[view]}。{SHOOT[test]}</p>
+        {test === 'sls' && <p className="muted small">停止計時：抬起的腳碰地、支撐腳移動（＞5 cm）或到達目標秒數。晃動是影片估的質心（不是測力板的壓力中心），只適合同一個人前後、左右腳比較；秒數可參考 Springer 2007 年齡常模、Vellas 1997（未滿 5 秒）。</p>}
+        {!T.jump && test !== 'sls' && <p className="muted small">坐到站、登階用一般錄影就可以；如果用慢動作拍，請手動選倍率（自動判斷只適用跳躍類）。</p>}
         {T.jump && <p className="muted small">跳躍類請用 iPhone「慢動作」拍（120／240 fps），一般錄影每秒 30 格，高度誤差約 ±4～5 cm。</p>}
       </section>
 
@@ -171,20 +194,25 @@ export function TestTool() {
             <>
               <table className="motion-table small">
                 <tbody>
-                  {SUMMARY_KEYS[test].map((k) => <tr key={k}><td>{METRIC[k].label}</td><td><b>{fmtVal(result.best[k], k)}</b></td></tr>)}
-                  {eur != null && <tr><td>EUR（同一天 CMJ ÷ SJ）</td><td><b>{eur}</b></td></tr>}
-                  {cmp?.pct != null && <tr><td>{METRIC[T.main].label}比前 {cmp.n} 次中位數（{cmp.base}）</td><td><b>{cmp.pct > 0 ? '+' : ''}{cmp.pct}%</b></td></tr>}
+                  {test === 'sls' && <tr><td>停止原因</td><td><b>{result.best.reason}</b></td></tr>}
+                  {keys.map((k) => <tr key={k}><td>{METRIC[k].label}</td><td><b>{fmtVal(result.best[k], k)}</b></td></tr>)}
+                  {eur != null && view === 'side' && <tr><td>EUR（同一天 CMJ ÷ SJ）</td><td><b>{eur}</b></td></tr>}
+                  {cmp && (view === 'front' && test !== 'sls'
+                    ? cmp.diff != null && <tr><td>{METRIC[mk].label}比前 {cmp.n} 次中位數（{cmp.base}）</td><td><b>{cmp.diff > 0 ? '+' : ''}{cmp.diff} {METRIC[mk].unit}</b></td></tr>
+                    : cmp.pct != null && <tr><td>{METRIC[mk].label}比前 {cmp.n} 次中位數（{cmp.base}）</td><td><b>{cmp.pct > 0 ? '+' : ''}{cmp.pct}%</b></td></tr>)}
+                  {other && <tr><td>同一天{other.opts.leg === 'L' ? '左' : '右'}腳站（{eyes === 'open' ? '睜眼' : '閉眼'}）</td><td><b>{fmtVal(other.best.hold_s, 'hold_s')}・{fmtVal(other.best.sway_v, 'sway_v')}</b></td></tr>}
                 </tbody>
               </table>
+              {view === 'front' && test !== 'sls' && <p className="muted small">{FRONT_NOTE}</p>}
               <h3 className="small">{T.reps ? '每一下' : '每一次'}（點數字跳到那一段）</h3>
               <div className="motion-scroll">
                 <table className="motion-table small">
-                  <thead><tr><th>#</th>{TRIAL_KEYS[test].map((k) => <th key={k}>{METRIC[k].label}</th>)}</tr></thead>
+                  <thead><tr><th>#</th>{tkeys.map((k) => <th key={k}>{METRIC[k].label}</th>)}</tr></thead>
                   <tbody>
                     {result.trials.map((t, i) => (
                       <tr key={i}>
                         <td><button className="chip small" onClick={() => { const v = videoRef.current; v.pause(); v.currentTime = Math.max(0, t.t - 0.5) }}>{i + 1}</button></td>
-                        {TRIAL_KEYS[test].map((k) => <td key={k}>{fmtVal(t[k], k)}</td>)}
+                        {tkeys.map((k) => <td key={k}>{fmtVal(t[k], k)}</td>)}
                       </tr>
                     ))}
                   </tbody>
