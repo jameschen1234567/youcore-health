@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { EXERCISES, MANUAL_CHECKS, VIEWS, analyzeMotion, fmtMetric, metricsFor } from '../../lib/motion'
-import { analyzeVideo, detect, drawPose, frameAt, getLandmarker } from '../../lib/pose'
+import { QUALITY, analyzeVideo, defaultQuality, detect, drawPose, frameAt, getLandmarker } from '../../lib/pose'
 import { deleteMotion, listMotion, saveMotion } from '../../lib/motionApi'
 import { getProfileInfo } from '../../lib/training'
 import { todayTaipei } from '../../lib/homework'
@@ -73,6 +73,8 @@ export function MotionTool() {
   const [checks, setChecks] = useState({})
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [quality, setQuality] = useState(defaultQuality)
+  const [used, setUsed] = useState(null) // { q: 'quick' | 'precise' | 'live', sec }
   const videoRef = useRef(null), canvasRef = useRef(null), liveRef = useRef({})
 
   useEffect(() => { getProfileInfo(profileId).then(setInfo).catch(() => setInfo({})) }, [profileId])
@@ -103,8 +105,13 @@ export function MotionTool() {
         if (!liveRef.current.stream) return
         const c = canvasRef.current
         if (v.videoWidth && c) {
-          c.width = v.videoWidth; c.height = v.videoHeight
-          try { drawPose(c.getContext('2d'), detect(lm, v, v.videoWidth, v.videoHeight)) } catch { /* 單格失敗略過 */ }
+          if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight }
+          try {
+            const p = detect(lm, v, v.videoWidth, v.videoHeight)
+            drawPose(c.getContext('2d'), p)
+            const L = liveRef.current
+            if (L.recFrames) L.recFrames.push({ t: Math.round(performance.now() - L.recStart) / 1000, lm: p })
+          } catch { /* 單格失敗略過 */ }
         }
         liveRef.current.raf = requestAnimationFrame(loop)
       }
@@ -123,11 +130,15 @@ export function MotionTool() {
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
     rec.onstop = () => {
       const blob = new Blob(chunks, { type: rec.mimeType || 'video/mp4' })
+      const fr = liveRef.current.recFrames ?? []
+      liveRef.current.recFrames = null
       stopLive()
       setSrc({ url: URL.createObjectURL(blob), name: `motion_${day}.${(rec.mimeType || '').includes('webm') ? 'webm' : 'mp4'}`, recorded: true })
-      setMode('idle')
+      // 錄影時的即時骨架直接拿來用，馬上出結果；要更準再按「精準重算」
+      if (fr.filter((f) => f.lm).length >= 10) { setFrames(fr); setUsed({ q: 'live', sec: 0 }); setMode('done') } else setMode('idle')
     }
     liveRef.current.rec = rec
+    liveRef.current.recFrames = []; liveRef.current.recStart = performance.now()
     rec.start(); setMode('recording')
   }
   function stopRec() { liveRef.current.rec?.state === 'recording' && liveRef.current.rec.stop() }
@@ -141,15 +152,17 @@ export function MotionTool() {
   }
 
   // ── 分析影片 ──
-  async function run() {
+  async function run(q = quality) {
     const v = videoRef.current
     if (!v || !src) return
     setMode('analyzing'); setErr(''); setProgress(0)
+    const t0 = performance.now()
     try {
       if (v.readyState < 1) await new Promise((ok) => v.addEventListener('loadedmetadata', ok, { once: true }))
       if (!Number.isFinite(v.duration)) { v.currentTime = 1e9; await new Promise((ok) => v.addEventListener('durationchange', ok, { once: true })) } // 錄影檔有時沒有長度
-      const { frames: fr } = await analyzeVideo(v, { onProgress: setProgress })
-      setFrames(fr); v.currentTime = 0; setMode('done')
+      const { frames: fr } = await analyzeVideo(v, { quality: q, onProgress: setProgress })
+      setFrames(fr); setUsed({ q, sec: Math.round((performance.now() - t0) / 1000) })
+      v.pause(); v.currentTime = 0; setMode('done')
     } catch (e) {
       console.error(e)
       setErr('分析失敗：模型下載不了或影片格式不支援。請確認網路，或換一支影片。'); setMode('idle')
@@ -160,8 +173,10 @@ export function MotionTool() {
   useEffect(() => {
     const v = videoRef.current, c = canvasRef.current
     if (!v || !c || !frames || mode !== 'done') return
-    c.width = v.videoWidth; c.height = v.videoHeight
-    const draw = () => drawPose(c.getContext('2d'), frameAt(frames, v.currentTime)?.lm)
+    const draw = () => {
+      if (v.videoWidth && c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight }
+      drawPose(c.getContext('2d'), frameAt(frames, v.currentTime)?.lm)
+    }
     let raf = 0
     const tick = () => { draw(); raf = requestAnimationFrame(tick) }
     tick()
@@ -172,7 +187,7 @@ export function MotionTool() {
   async function save() {
     setBusy(true); setErr('')
     try {
-      await saveMotion({ profile_id: profileId, exercise, view, recorded_on: day, load_kg: load, reps: result.reps, summary: { ...result.summary, _info: result.info }, checks, note })
+      await saveMotion({ profile_id: profileId, exercise, view, recorded_on: day, load_kg: load, reps: result.reps, summary: { ...result.summary, _info: { ...result.info, quality: used?.q } }, checks, note })
       navigate(`/admin/client/${profileId}`)
     } catch { setErr('儲存失敗，請稍後再試'); setBusy(false) }
   }
@@ -193,6 +208,11 @@ export function MotionTool() {
           <input className="search" type="number" inputMode="decimal" min="0" max="500" value={load} onChange={(e) => setLoad(e.target.value)} placeholder="重量 kg" aria-label="重量（公斤）" />
         </div>
         <p className="muted small">{info?.height_cm ? `身高 ${info.height_cm} cm（用來換算公分）` : '客人沒填身高：公分的項目算不出來，角度和秒數照算。'}</p>
+        <div className="chips motion-gap">
+          <span className="small">分析模式</span>
+          {Object.entries(QUALITY).map(([k, q]) => <button key={k} className={`chip ${quality === k ? 'on' : ''}`} onClick={() => setQuality(k)}>{q.label}</button>)}
+        </div>
+        <p className="muted small">快速：輕量模型、每秒 15 格，手機用；精準：完整模型、每秒 30 格，電腦或要存正式紀錄時用。</p>
         <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度、全身含腳底入鏡；側面要與身體呈 90 度。</p>
       </section>
 
@@ -205,11 +225,17 @@ export function MotionTool() {
           {live && <button className="btn ghost" onClick={() => { stopLive(); setMode('idle') }}>關鏡頭</button>}
         </div>
         <div className="motion-stage">
-          <video ref={videoRef} src={live ? undefined : src?.url} playsInline controls={mode === 'done'} preload="auto" onLoadedData={() => src?.recorded && mode === 'idle' && run()} />
+          <video ref={videoRef} src={live ? undefined : src?.url} playsInline controls={mode === 'done'} preload="auto" />
           <canvas ref={canvasRef} />
         </div>
-        {live && <p className="muted small">{mode === 'recording' ? '錄影中…' : '鏡頭畫面上的骨架是即時預覽（快速模型）；錄完會用精準模型重新分析。'}</p>}
-        {src && mode === 'idle' && !src.recorded && <button className="btn primary" onClick={run}>開始分析</button>}
+        {live && <p className="muted small">{mode === 'recording' ? '錄影中…' : '鏡頭畫面上的骨架是即時預覽；錄完會直接用錄影時的骨架出結果。'}</p>}
+        {src && mode === 'idle' && <button className="btn primary" onClick={() => run()}>開始分析（{QUALITY[quality].label}）</button>}
+        {mode === 'done' && used && (
+          <p className="muted small">
+            {used.q === 'live' ? '用錄影時的即時骨架（輕量模型）' : `${QUALITY[used.q].label}模式，花了 ${used.sec} 秒`}
+            {used.q !== 'precise' && <> <button className="link-btn" onClick={() => run('precise')}>用精準模式重算</button></>}
+          </p>
+        )}
         {src?.recorded && <a className="link-btn small" href={src.url} download={src.name}>把剛錄的影片存到這台裝置</a>}
         {mode === 'analyzing' && <p className="small">分析中… {Math.round(progress * 100)}%（第一次要下載模型，會比較久）</p>}
         {err && <p className="error small">{err}</p>}
