@@ -3,7 +3,7 @@ import { DEMO } from '../config'
 import { supabase } from './supabase'
 import { demoList, demoSet } from './api'
 
-const FIELDS = 'id, profile_id, exercise, view, recorded_on, load_kg, reps, summary, checks, note, created_at'
+const FIELDS = 'id, profile_id, exercise, view, equipment, recorded_on, load_kg, reps, summary, checks, note, created_at'
 
 /** 新的在前 */
 export async function listMotion(profileId) {

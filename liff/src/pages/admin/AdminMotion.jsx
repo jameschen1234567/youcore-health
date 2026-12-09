@@ -2,14 +2,13 @@
 // 影片只在瀏覽器裡跑 MediaPipe，不上傳；只存數字、勾選與備註。門檻還沒定，所以不顯示紅黃綠。
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { EXERCISES, MANUAL_CHECKS, VIEWS, analyzeMotion, fmtMetric, metricsFor } from '../../lib/motion'
+import { EQUIPMENT, EXERCISES, EX_EQUIP, EX_VIEWS, MANUAL_CHECKS, VIEWS, analyzeMotion, fmtMetric, metricsFor } from '../../lib/motion'
 import { QUALITY, analyzeVideo, defaultQuality, detect, drawPose, frameAt, getLandmarker } from '../../lib/pose'
 import { deleteMotion, listMotion, saveMotion } from '../../lib/motionApi'
 import { getProfileInfo } from '../../lib/training'
 import { todayTaipei } from '../../lib/homework'
 import { fmtDate } from '../../lib/format'
 
-const EX_VIEWS = { squat: ['side', 'front'], press: ['side', 'front'], deadlift: ['side'] }
 
 /** 客戶頁卡片：歷次分析 */
 export default function AdminMotion({ profileId }) {
@@ -30,14 +29,14 @@ export default function AdminMotion({ profileId }) {
         <button className="btn primary" onClick={() => navigate(`/admin/client/${profileId}/motion`)}>＋ 分析影片</button>
       </div>
       {rows === false && <p className="error small">載入失敗</p>}
-      {rows?.length === 0 && <p className="muted small">還沒有分析紀錄。深蹲、站姿肩推、硬舉可以分析；影片不會上傳。</p>}
+      {rows?.length === 0 && <p className="muted small">還沒有分析紀錄。深蹲、站姿肩推、硬舉、臥推、划船、弓箭步、保加利亞分腿蹲可以分析（槓鈴／啞鈴／繩索／徒手）；影片不會上傳。</p>}
       {rows?.map((r) => {
         const list = metricsFor(r.exercise, r.view) ?? []
         const checks = MANUAL_CHECKS[r.exercise] ?? []
         return (
           <details key={r.id} className="toggle motion-rec">
             <summary>
-              <b>{fmtDate(r.recorded_on)}</b> {EXERCISES[r.exercise]}・{VIEWS[r.view]}{r.load_kg != null ? `・${r.load_kg} kg` : ''}・{r.reps.length} 下
+              <b>{fmtDate(r.recorded_on)}</b> {EXERCISES[r.exercise]}・{EQUIPMENT[r.equipment] ?? '槓鈴'}・{VIEWS[r.view]}{r.load_kg != null ? `・${r.load_kg} kg` : ''}・{r.reps.length} 下
             </summary>
             <table className="motion-table small">
               <thead><tr><th>項目</th><th>中位數</th></tr></thead>
@@ -62,6 +61,7 @@ export function MotionTool() {
   const [info, setInfo] = useState(null)
   const [exercise, setExercise] = useState('squat')
   const [view, setView] = useState('side')
+  const [equipment, setEquipment] = useState('barbell')
   const [day, setDay] = useState(todayTaipei())
   const [load, setLoad] = useState('')
   const [src, setSrc] = useState(null) // { url, name, recorded? }
@@ -83,6 +83,7 @@ export function MotionTool() {
   useEffect(() => { getProfileInfo(profileId).then(setInfo).catch(() => setInfo({})) }, [profileId])
   useEffect(() => () => stopLive(), [])
   useEffect(() => { if (!EX_VIEWS[exercise].includes(view)) setView(EX_VIEWS[exercise][0]) }, [exercise, view])
+  useEffect(() => { if (!EX_EQUIP[exercise].includes(equipment)) setEquipment(EX_EQUIP[exercise][0]) }, [exercise, equipment])
   // 換動作或角度：已經有骨架資料就直接重算
   useEffect(() => { if (frames) setResult(analyzeMotion(frames, { exercise, view, heightCm: info?.height_cm })) }, [frames, exercise, view, info])
 
@@ -190,7 +191,7 @@ export function MotionTool() {
   async function save() {
     setBusy(true); setErr('')
     try {
-      await saveMotion({ profile_id: profileId, exercise, view, recorded_on: day, load_kg: load, reps: result.reps, summary: { ...result.summary, _info: { ...result.info, quality: used?.q } }, checks, note })
+      await saveMotion({ profile_id: profileId, exercise, view, equipment, recorded_on: day, load_kg: load, reps: result.reps, summary: { ...result.summary, _info: { ...result.info, quality: used?.q } }, checks, note })
       navigate(`/admin/client/${profileId}`)
     } catch { setErr('儲存失敗，請稍後再試'); setBusy(false) }
   }
@@ -205,6 +206,7 @@ export function MotionTool() {
 
       <section className="card">
         <div className="chips">{Object.entries(EXERCISES).map(([k, l]) => <button key={k} className={`chip ${exercise === k ? 'on' : ''}`} onClick={() => setExercise(k)}>{l}</button>)}</div>
+        <div className="chips motion-gap">{EX_EQUIP[exercise].map((k) => <button key={k} className={`chip ${equipment === k ? 'on' : ''}`} onClick={() => setEquipment(k)}>{EQUIPMENT[k]}</button>)}</div>
         <div className="chips motion-gap">{EX_VIEWS[exercise].map((k) => <button key={k} className={`chip ${view === k ? 'on' : ''}`} onClick={() => setView(k)}>{VIEWS[k]}</button>)}</div>
         <div className="rhr-form wrap">
           <input className="search" type="date" value={day} max={todayTaipei()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="拍攝日期" />
@@ -216,7 +218,7 @@ export function MotionTool() {
           {Object.entries(QUALITY).filter(([k]) => k !== 'test').map(([k, q]) => <button key={k} className={`chip ${quality === k ? 'on' : ''}`} onClick={() => setQuality(k)}>{q.label}</button>)}
         </div>
         <p className="muted small">快速：輕量模型、每秒 15 格，手機用；精準：完整模型、每秒 30 格，電腦或要存正式紀錄時用。</p>
-        <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度、全身含腳底入鏡；側面要與身體呈 90 度。</p>
+        <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度、全身含腳底入鏡；側面要與身體呈 90 度。臥推、划船拍側面，鏡頭對準軀幹高度；弓箭步正面請站在前腳正前方。</p>
       </section>
 
       <section className="card">
@@ -249,13 +251,13 @@ export function MotionTool() {
 
       {result && (
         <section className="card">
-          <h2>結果：{EXERCISES[exercise]}・{VIEWS[view]}</h2>
+          <h2>結果：{EXERCISES[exercise]}・{EQUIPMENT[equipment]}・{VIEWS[view]}</h2>
           {result.info.error === 'NO_POSE' && <p className="error small">影片裡抓不到人，請確認全身入鏡。</p>}
           {!result.info.error && result.reps.length === 0 && <p className="error small">沒切出完整的一下。請確認動作和角度選對了，影片要包含完整的起點和終點。</p>}
           {result.reps.length > 0 && (
             <>
               <p className="muted small">
-                共 {result.reps.length} 下{result.info.side ? `・看的是${result.info.side === 'left' ? '左' : '右'}側` : ''}・比例尺：{result.info.scale === 'height' ? '身高換算' : '無（沒身高或沒有站直的畫面）'}
+                共 {result.reps.length} 下{result.info.side ? `・看的是${result.info.side === 'left' ? '左' : '右'}側` : ''}・比例尺：{result.info.scale === 'height' ? '身高換算' : result.info.scale === 'trunk' ? '軀幹長度換算（較粗略）' : '無（沒身高或沒有站直的畫面）'}
               </p>
               <div className="chips">
                 {result.reps.map((r) => <button key={r.n} className="chip" onClick={() => { const v = videoRef.current; v.pause(); v.currentTime = r.start_t }}>第 {r.n} 下</button>)}

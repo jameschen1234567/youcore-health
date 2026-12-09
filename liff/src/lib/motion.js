@@ -2,14 +2,26 @@
 // 評分標準來源見 docs/motion_analysis_criteria_draft.md；門檻還沒定，這裡只算原始數字。
 // frames: [{ t: 秒, lm: [{ x, y, v }] × 33 }]，x、y 是畫面像素（y 往下）
 
-export const EXERCISES = { squat: '深蹲', press: '站姿肩推', deadlift: '硬舉' }
+import { fppa, pelvis, trunk as trunkLat } from './asym'
+
+export const EXERCISES = { squat: '深蹲', press: '站姿肩推', deadlift: '硬舉', bench: '臥推', row: '划船', lunge: '弓箭步', bss: '保加利亞分腿蹲' }
 export const VIEWS = { side: '側面', front: '正面' }
+export const EX_VIEWS = { squat: ['side', 'front'], press: ['side', 'front'], deadlift: ['side'], bench: ['side'], row: ['side'], lunge: ['side', 'front'], bss: ['side', 'front'] }
+export const EQUIPMENT = { barbell: '槓鈴', dumbbell: '啞鈴', cable: '繩索', bodyweight: '徒手' }
+export const EX_EQUIP = {
+  squat: ['barbell', 'dumbbell', 'bodyweight'], press: ['barbell', 'dumbbell'], deadlift: ['barbell', 'dumbbell'],
+  bench: ['barbell', 'dumbbell'], row: ['cable', 'dumbbell', 'barbell'], lunge: ['bodyweight', 'dumbbell', 'barbell'], bss: ['bodyweight', 'dumbbell', 'barbell'],
+}
 
 /** 量不到、由教練勾選的項目 */
 export const MANUAL_CHECKS = {
   squat: [{ key: 'S6', label: '背部維持中立、胸挺起' }],
   deadlift: [{ key: 'D6', label: '下放時維持脊椎中立，沒有軀幹前屈' }],
   press: [{ key: 'P10', label: '上推時下巴內收、槓過額頭後頭回到槓下方' }],
+  bench: [{ key: 'B6', label: '五點接觸：頭、上背、臀貼椅，雙腳貼地' }, { key: 'B7', label: '手腕打直（沒有往後折）' }],
+  row: [{ key: 'R6', label: '背部維持中立（沒有圓背）' }],
+  lunge: [{ key: 'L6', label: '前腳腳尖朝前或稍向內' }, { key: 'L7', label: '起身時沒有往後甩上半身、沒有碎步' }],
+  bss: [{ key: 'L6', label: '前腳腳尖朝前或稍向內' }, { key: 'BS1', label: '背部維持中立、胸挺起' }],
 }
 
 /** 各動作、各角度要顯示的數字（code 對照評分標準草稿） */
@@ -66,7 +78,52 @@ export const METRICS = {
       { key: 'con_s', label: '上推（向心）時間', unit: '秒' },
     ],
   },
+  bench: {
+    side: [
+      { key: 'elbow_top_deg', code: 'B1', label: '起始（上方）手肘角度', unit: '度', hint: '180 = 完全伸直' },
+      { key: 'forearm_bottom_deg', code: 'B2', label: '最低點前臂偏離垂直', unit: '度', hint: '0 = 前臂垂直地面' },
+      { key: 'touch_from_sh_cm', code: 'B3', label: '最低點手腕在肩膀往腳的方向', unit: '公分', est: true, hint: '書上：碰胸約在乳頭高度' },
+      { key: 'path_back_cm', code: 'B4', label: '上推時往頭的方向移動', unit: '公分', est: true, hint: '書上：往上「略微往後」' },
+      { key: 'hip_lift_cm', code: 'B5', label: '臀部離椅（最大）', unit: '公分', est: true, hint: '0 = 臀部一直貼椅' },
+      { key: 'ecc_s', label: '下放（離心）時間', unit: '秒' },
+      { key: 'con_s', label: '上推（向心）時間', unit: '秒' },
+    ],
+  },
+  row: {
+    side: [
+      { key: 'trunk_floor_deg', code: 'R1', label: '起始：軀幹與地面夾角', unit: '度', hint: '俯身划船書上：略高於平行；坐姿划船：90 = 垂直' },
+      { key: 'trunk_range_deg', code: 'R2', label: '軀幹角度變化', unit: '度', hint: '書上：軀幹固定、不要甩、不要後仰' },
+      { key: 'knee_range_deg', code: 'R2', label: '膝角變化', unit: '度', hint: '書上：膝蓋維持同樣微彎' },
+      { key: 'elbow_start_deg', code: 'R3', label: '起始手肘角度', unit: '度', hint: '180 = 完全伸直' },
+      { key: 'end_gap_cm', code: 'R4', label: '拉到底：手腕離軀幹', unit: '公分', est: true, hint: '書上：碰到下胸／上腹（啞鈴碰軀幹側邊）' },
+      { key: 'elbow_past_cm', code: 'R5', label: '拉到底：手肘超過軀幹', unit: '公分', est: true },
+      { key: 'con_s', label: '拉（向心）時間', unit: '秒' },
+      { key: 'ecc_s', code: 'R4', label: '放回（離心）時間', unit: '秒', hint: '坐姿划船書上：慢慢伸直手肘' },
+    ],
+  },
+  lunge: {
+    side: [
+      { key: 'lead', label: '前腳', unit: '', text: true },
+      { key: 'trunk_bottom_deg', code: 'L1', label: '最低點軀幹前傾', unit: '度', hint: '書上：軀幹與地面垂直；0 = 直立' },
+      { key: 'trunk_range_deg', code: 'L1', label: '軀幹角度變化', unit: '度' },
+      { key: 'knee_over_toe_cm', code: 'L2', label: '最低點前膝超過腳尖', unit: '公分', est: true, hint: '書上：前膝在前腳正上方；負數 = 在腳尖後' },
+      { key: 'rear_knee_cm', code: 'L3', label: '最低點後膝離地', unit: '公分', est: true, hint: '書上：離地 3–5 cm' },
+      { key: 'thigh_deg', code: 'L4', label: '最低點前腳大腿角度', unit: '度', hint: '0 = 與地面平行' },
+      { key: 'ecc_s', code: 'L5', label: '下蹲（離心）時間', unit: '秒', hint: '書上：前腳髖膝「慢慢」彎曲' },
+      { key: 'con_s', label: '起身（向心）時間', unit: '秒' },
+    ],
+    front: [
+      { key: 'lead', label: '前腳', unit: '', text: true },
+      { key: 'fppa_lead_deg', code: 'L2', label: '前腳膝內夾（最大）', unit: '度', hint: '＋ = 膝往內；書上：前膝對齊前腳' },
+      { key: 'pelvis_deg', code: 'L8', label: '骨盆傾斜（＋左高）', unit: '度' },
+      { key: 'trunk_lat_deg', code: 'L8', label: '軀幹側傾（＋向左）', unit: '度' },
+      { key: 'ecc_s', code: 'L5', label: '下蹲（離心）時間', unit: '秒' },
+      { key: 'con_s', label: '起身（向心）時間', unit: '秒' },
+    ],
+  },
 }
+// 保加利亞分腿蹲：Essentials 沒有這個動作，先沿用弓箭步；後腳墊高，後膝離地不適用
+METRICS.bss = { side: METRICS.lunge.side.filter((m) => m.key !== 'rear_knee_cm'), front: METRICS.lunge.front }
 
 export const metricsFor = (exercise, view) => METRICS[exercise]?.[view] ?? null
 
@@ -184,22 +241,40 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
   const dir = facing(good, s)
   const cm = cmPerPx(good, heightCm)
   const P = (f, k, side = s) => f.lm[Array.isArray(IDX[k]) ? IDX[k][side] : IDX[k]]
-  const C = (px) => (cm == null || px == null ? null : px * cm)
+  // 躺著、坐著沒有站直的畫面 → 改用軀幹長度（肩到髖 ≈ 身高 × 0.288）估比例尺
+  const trunkPx = median(good.map((f) => Math.hypot(P(f, 'sh').x - P(f, 'hip').x, P(f, 'sh').y - P(f, 'hip').y)))
+  const trunkScale = !cm && heightCm && trunkPx > 30 ? (0.288 * heightCm) / trunkPx : null
+  const C = (px) => { const k = cm ?? trunkScale; return k == null || px == null ? null : px * k }
   // 軀幹前傾：肩－髖連線與垂直線夾角，往臉的方向為正
   const lean = (f) => { const sh = P(f, 'sh'), hp = P(f, 'hip'); return Math.atan2((sh.x - hp.x) * dir, hp.y - sh.y) * 180 / Math.PI }
   const midX = (f, k) => (P(f, k, 0).x + P(f, k, 1).x) / 2
 
-  const track = exercise === 'squat' ? 'hip' : 'wr'
-  const ys = good.map((f) => (view === 'front' ? (P(f, track, 0).y + P(f, track, 1).y) / 2 : P(f, track).y))
-  const minAmp = cm ? 8 / cm : 0 // 至少動 8 公分才算一下
-  const segs = segmentReps(ys, exercise === 'squat', minAmp)
+  const legs = exercise === 'lunge' || exercise === 'bss'
+  const track = exercise === 'squat' || legs ? 'hip' : 'wr'
+  // 點到軀幹線（髖→肩）的有號距離（像素）
+  const torsoSide = (f, pt) => {
+    const sh = P(f, 'sh'), hp = P(f, 'hip'), L = Math.hypot(sh.x - hp.x, sh.y - hp.y) || 1
+    return ((sh.x - hp.x) * (pt.y - hp.y) - (sh.y - hp.y) * (pt.x - hp.x)) / L
+  }
+  const armSide = Math.sign(median(good.map((f) => torsoSide(f, P(f, 'wr'))))) || 1 // 手臂在軀幹的哪一側
+  // 划船：手腕離軀幹線的距離（拉近＝訊號變大）；其他：追蹤點的 y
+  const ys = exercise === 'row'
+    ? good.map((f) => -torsoSide(f, P(f, 'wr')) * armSide)
+    : good.map((f) => (view === 'front' ? (P(f, track, 0).y + P(f, track, 1).y) / 2 : P(f, track).y))
+  const scale = cm ?? trunkScale
+  const minAmp = scale ? (legs ? 6 : 8) / scale : 0 // 至少動 8 公分（弓箭步 6）才算一下
+  // firstDown：深蹲、弓箭步、臥推（槓從上方開始）、划船（手臂伸直開始）都是「起點 → 轉折 → 回起點」且起點訊號最小
+  const firstDown = exercise !== 'press' && exercise !== 'deadlift'
+  const segs = segmentReps(ys, firstDown, minAmp)
   const y = smooth(ys)
 
   const reps = segs.map((g, n) => {
     const F = good.slice(g.start, g.end + 1)
     const top = good[g.turn], first = good[g.start]
     const r = { n: n + 1, start_t: round(first.t, 2), end_t: round(good[g.end].t, 2) }
-    const [conA, conB, eccA, eccB] = exercise === 'squat' ? [g.turn, g.end, g.start, g.turn] : [g.start, g.turn, g.turn, g.end]
+    // 先往下（深蹲、弓箭步、臥推）：離心在前；划船、肩推、硬舉：向心在前
+    const eccFirst = exercise === 'squat' || legs || exercise === 'bench'
+    const [conA, conB, eccA, eccB] = eccFirst ? [g.turn, g.end, g.start, g.turn] : [g.start, g.turn, g.turn, g.end]
     r.ecc_s = round(phaseTime(good, y, eccA, eccB), 2)
     r.con_s = round(phaseTime(good, y, conA, conB), 2)
     const con = good.slice(conA, conB + 1)
@@ -278,12 +353,64 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
       r.stance_sh = shw ? round(stance / shw, 2) : null
       r.stance_hip = hipw ? round(stance / hipw, 2) : null
     }
+    if (legs && view === 'side') {
+      const b = top
+      const lead = (P(b, 'an', 0).x - P(b, 'an', 1).x) * dir > 0 ? 0 : 1, rear = 1 - lead
+      r.lead = lead === 0 ? '左' : '右'
+      r.trunk_bottom_deg = round(lean(b))
+      const ls = F.map(lean)
+      r.trunk_range_deg = round(Math.max(...ls) - Math.min(...ls))
+      r.knee_over_toe_cm = round(C((P(b, 'kn', lead).x - P(b, 'ft', lead).x) * dir))
+      r.rear_knee_cm = round(C(Math.max(P(b, 'heel', lead).y, P(b, 'ft', lead).y) - P(b, 'kn', rear).y))
+      const hp = P(b, 'hip', lead), kn = P(b, 'kn', lead)
+      r.thigh_deg = round(Math.atan2(hp.y - kn.y, Math.abs(hp.x - kn.x)) * 180 / Math.PI)
+    }
+    if (legs && view === 'front') {
+      const b = top
+      const lead = P(b, 'an', 0).y >= P(b, 'an', 1).y ? 0 : 1 // 前腳離鏡頭近、在畫面比較低
+      r.lead = lead === 0 ? '左' : '右'
+      const vals = (fn) => F.map((f) => fn(f.lm)).filter((v) => v != null && Number.isFinite(v))
+      const peak = (a) => a.reduce((x, v) => (x == null || Math.abs(v) > Math.abs(x) ? v : x), null)
+      const fp = vals((p) => fppa(p, lead))
+      r.fppa_lead_deg = fp.length ? round(Math.max(...fp)) : null
+      r.pelvis_deg = round(peak(vals(pelvis)))
+      r.trunk_lat_deg = round(peak(vals(trunkLat)))
+    }
+    if (exercise === 'bench') {
+      const b = top, st = first, en = good[g.end]
+      const feet = Math.sign(P(st, 'an').x - P(st, 'sh').x) || 1
+      r.elbow_top_deg = round(angle(P(st, 'sh'), P(st, 'el'), P(st, 'wr')))
+      const el = P(b, 'el'), wr = P(b, 'wr')
+      r.forearm_bottom_deg = round(Math.atan2(Math.abs(wr.x - el.x), Math.abs(el.y - wr.y)) * 180 / Math.PI)
+      r.touch_from_sh_cm = round(C((wr.x - P(b, 'sh').x) * feet))
+      r.path_back_cm = round(C((wr.x - P(en, 'wr').x) * feet))
+      r.hip_lift_cm = round(C(Math.max(0, ...F.map((f) => P(st, 'hip').y - P(f, 'hip').y))))
+    }
+    if (exercise === 'row') {
+      const st = first, end = top
+      const ref = armSide
+      const tf = (f) => { const sh = P(f, 'sh'), hp = P(f, 'hip'); return Math.atan2(Math.abs(sh.y - hp.y), Math.abs(sh.x - hp.x)) * 180 / Math.PI }
+      r.trunk_floor_deg = round(tf(st))
+      const ls = F.map(lean)
+      r.trunk_range_deg = round(Math.max(...ls) - Math.min(...ls))
+      const ks = F.map((f) => angle(P(f, 'hip'), P(f, 'kn'), P(f, 'an'))).filter((v) => v != null)
+      r.knee_range_deg = ks.length ? round(Math.max(...ks) - Math.min(...ks)) : null
+      r.elbow_start_deg = round(angle(P(st, 'sh'), P(st, 'el'), P(st, 'wr')))
+      r.end_gap_cm = round(C(torsoSide(end, P(end, 'wr')) * ref))
+      r.elbow_past_cm = round(C(-torsoSide(end, P(end, 'el')) * ref))
+    }
     return r
   })
 
   const summary = {}
-  for (const m of list) summary[m.key] = round(median(reps.map((r) => r[m.key])), m.unit === '' ? 2 : m.unit === '秒' ? 2 : 1)
-  return { reps, summary, info: { side: view === 'side' ? (s === 0 ? 'left' : 'right') : null, facing: dir, scale: cm ? 'height' : null, frames: good.length } }
+  for (const m of list) {
+    if (m.text) {
+      const c = {}
+      for (const r of reps) if (r[m.key]) c[r[m.key]] = (c[r[m.key]] ?? 0) + 1
+      summary[m.key] = Object.entries(c).map(([k, n]) => `${k} ${n} 下`).join('、') || null
+    } else summary[m.key] = round(median(reps.map((r) => r[m.key])), m.unit === '' ? 2 : m.unit === '秒' ? 2 : 1)
+  }
+  return { reps, summary, info: { side: view === 'side' ? (s === 0 ? 'left' : 'right') : null, facing: dir, scale: cm ? 'height' : trunkScale ? 'trunk' : null, frames: good.length } }
 }
 
 /** 數字顯示 */
