@@ -74,6 +74,7 @@ export function MotionTool() {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [quality, setQuality] = useState(defaultQuality)
+  const [cam, setCam] = useState('environment') // environment＝後鏡頭、user＝前鏡頭
   const [used, setUsed] = useState(null) // { q: 'quick' | 'precise' | 'live', sec }
   const videoRef = useRef(null), canvasRef = useRef(null), liveRef = useRef({})
 
@@ -92,10 +93,10 @@ export function MotionTool() {
   function reset() { setFrames(null); setResult(null); setErr(''); setProgress(0); setMode('idle') }
 
   // ── 即時鏡頭＋錄影 ──
-  async function startLive() {
-    reset(); setSrc(null)
+  async function startLive(facing = cam) {
+    reset(); setSrc(null); setCam(facing)
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } })
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } })
       liveRef.current.stream = stream
       const v = videoRef.current
       v.srcObject = stream; v.muted = true; await v.play()
@@ -219,9 +220,10 @@ export function MotionTool() {
       <section className="card">
         <div className="row motion-gap">
           <label className="btn">選影片<input type="file" accept="video/*" hidden onChange={pickFile} /></label>
-          {!live && <button className="btn" onClick={startLive}>開鏡頭</button>}
+          {!live && <button className="btn" onClick={() => startLive()}>開鏡頭</button>}
           {mode === 'live' && <button className="btn primary" onClick={startRec}>● 開始錄影</button>}
           {mode === 'recording' && <button className="btn primary" onClick={stopRec}>■ 停止並分析</button>}
+          {mode === 'live' && <button className="btn" onClick={() => { stopLive(); startLive(cam === 'user' ? 'environment' : 'user') }}>⇄ 換{cam === 'user' ? '後' : '前'}鏡頭</button>}
           {live && <button className="btn ghost" onClick={() => { stopLive(); setMode('idle') }}>關鏡頭</button>}
         </div>
         <div className="motion-stage">
