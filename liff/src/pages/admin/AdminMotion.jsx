@@ -2,7 +2,7 @@
 // 影片只在瀏覽器裡跑 MediaPipe，不上傳；只存數字、勾選與備註。門檻還沒定，所以不顯示紅黃綠。
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { EQUIPMENT, EXERCISES, EX_EQUIP, EX_VIEWS, MANUAL_CHECKS, VIEWS, analyzeMotion, fmtMetric, metricsFor } from '../../lib/motion'
+import { EQUIPMENT, EXERCISES, EX_EQUIP, EX_VIEWS, MANUAL_CHECKS, VIEWS, analyzeMotion, fmtMetric, hiddenJoints, legRefs, metricsFor } from '../../lib/motion'
 import { QUALITY, analyzeVideo, defaultQuality, detect, drawPose, frameAt, getLandmarker } from '../../lib/pose'
 import { deleteMotion, listMotion, saveMotion } from '../../lib/motionApi'
 import { getProfileInfo } from '../../lib/training'
@@ -29,7 +29,7 @@ export default function AdminMotion({ profileId }) {
         <button className="btn primary" onClick={() => navigate(`/admin/client/${profileId}/motion`)}>＋ 分析影片</button>
       </div>
       {rows === false && <p className="error small">載入失敗</p>}
-      {rows?.length === 0 && <p className="muted small">還沒有分析紀錄。深蹲、站姿肩推、硬舉、臥推、划船、弓箭步、保加利亞分腿蹲可以分析（槓鈴／啞鈴／繩索／徒手）；影片不會上傳。</p>}
+      {rows?.length === 0 && <p className="muted small">還沒有分析紀錄。深蹲、站姿肩推、硬舉、六角槓硬舉、臥推、划船、弓箭步、保加利亞分腿蹲可以分析（槓鈴／啞鈴／繩索／徒手）；影片不會上傳。</p>}
       {rows?.map((r) => {
         const list = metricsFor(r.exercise, r.view) ?? []
         const checks = MANUAL_CHECKS[r.exercise] ?? []
@@ -61,6 +61,7 @@ export function MotionTool() {
   const [info, setInfo] = useState(null)
   const [exercise, setExercise] = useState('squat')
   const [view, setView] = useState('side')
+  const [saveMsg, setSaveMsg] = useState('')
   const [equipment, setEquipment] = useState('barbell')
   const [day, setDay] = useState(todayTaipei())
   const [load, setLoad] = useState('')
@@ -76,6 +77,7 @@ export function MotionTool() {
   const [quality, setQuality] = useState(defaultQuality)
   const [showAng, setShowAng] = useState(false)
   const angRef = useRef(false); angRef.current = showAng
+  const viewRef = useRef('side'); viewRef.current = view
   const [cam, setCam] = useState('environment') // environment＝後鏡頭、user＝前鏡頭
   const [used, setUsed] = useState(null) // { q: 'quick' | 'precise' | 'live', sec }
   const videoRef = useRef(null), canvasRef = useRef(null), liveRef = useRef({})
@@ -112,8 +114,11 @@ export function MotionTool() {
           if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight }
           try {
             const p = detect(lm, v, v.videoWidth, v.videoHeight)
-            drawPose(c.getContext('2d'), p, { angles: angRef.current })
             const L = liveRef.current
+            // 側面拍：每 30 格用最近畫面更新站直時的腿長基準，被擋住的膝踝不畫
+            if (p) { (L.recent ||= []).push(p); if (L.recent.length > 300) L.recent.shift() }
+            if (p && L.recent.length % 30 === 0) L.refs = legRefs(L.recent)
+            drawPose(c.getContext('2d'), p, { angles: angRef.current, hide: viewRef.current === 'side' ? hiddenJoints(p, L.refs) : null })
             if (L.recFrames) L.recFrames.push({ t: Math.round(performance.now() - L.recStart) / 1000, lm: p })
           } catch { /* 單格失敗略過 */ }
         }
@@ -144,6 +149,24 @@ export function MotionTool() {
     liveRef.current.rec = rec
     liveRef.current.recFrames = []; liveRef.current.recStart = performance.now()
     rec.start(); setMode('recording')
+  }
+  // 存錄影檔：手機（iOS／Android）用分享選單，裡面有「儲存影片」；不支援就改成下載
+  async function saveVideo() {
+    setSaveMsg('')
+    try {
+      const blob = await fetch(src.url).then((r) => r.blob())
+      const file = new File([blob], src.name, { type: blob.type || 'video/mp4' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] })
+        return
+      }
+      const a = document.createElement('a')
+      a.href = src.url; a.download = src.name
+      document.body.appendChild(a); a.click(); a.remove()
+      setSaveMsg('已開始下載；如果沒反應（例如在 LINE 裡開），請改用 Safari／Chrome 開後台再錄。')
+    } catch (e) {
+      if (e?.name !== 'AbortError') setSaveMsg('存不下來：請改用 Safari／Chrome 開後台再錄。')
+    }
   }
   function stopRec() { liveRef.current.rec?.state === 'recording' && liveRef.current.rec.stop() }
   function stopLive() {
@@ -177,16 +200,18 @@ export function MotionTool() {
   useEffect(() => {
     const v = videoRef.current, c = canvasRef.current
     if (!v || !c || !frames || mode !== 'done') return
+    const refs = view === 'side' ? legRefs(frames.map((f) => f.lm)) : null
     const draw = () => {
       if (v.videoWidth && c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight }
-      drawPose(c.getContext('2d'), frameAt(frames, v.currentTime)?.lm, { angles: angRef.current })
+      const lm = frameAt(frames, v.currentTime)?.lm
+      drawPose(c.getContext('2d'), lm, { angles: angRef.current, hide: refs ? hiddenJoints(lm, refs) : null })
     }
     let raf = 0
     const tick = () => { draw(); raf = requestAnimationFrame(tick) }
     tick()
     v.addEventListener('seeked', draw)
     return () => { cancelAnimationFrame(raf); v.removeEventListener('seeked', draw) }
-  }, [frames, mode])
+  }, [frames, mode, view])
 
   async function save() {
     setBusy(true); setErr('')
@@ -218,7 +243,7 @@ export function MotionTool() {
           {Object.entries(QUALITY).filter(([k]) => k !== 'test').map(([k, q]) => <button key={k} className={`chip ${quality === k ? 'on' : ''}`} onClick={() => setQuality(k)}>{q.label}</button>)}
         </div>
         <p className="muted small">快速：輕量模型、每秒 15 格，手機用；精準：完整模型、每秒 30 格，電腦或要存正式紀錄時用。</p>
-        <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度、全身含腳底入鏡；側面要與身體呈 90 度。臥推、划船拍側面，鏡頭對準軀幹高度；弓箭步正面請站在前腳正前方。</p>
+        <p className="muted small">拍攝：手機固定、鏡頭約在髖部高度、全身含腳底入鏡；側面要與身體呈 90 度。臥推、划船拍側面，鏡頭對準軀幹高度；弓箭步正面請站在前腳正前方。六角槓硬舉側面會被槓片擋住膝踝，要看膝蓋請加拍正面。</p>
       </section>
 
       <section className="card">
@@ -244,7 +269,8 @@ export function MotionTool() {
             {used.q !== 'precise' && <> <button className="link-btn" onClick={() => run('precise')}>用精準模式重算</button></>}
           </p>
         )}
-        {src?.recorded && <a className="link-btn small" href={src.url} download={src.name}>把剛錄的影片存到這台裝置</a>}
+        {src?.recorded && <button className="btn small" onClick={saveVideo}>存到手機相簿</button>}
+        {saveMsg && <p className="muted small">{saveMsg}</p>}
         {mode === 'analyzing' && <p className="small">分析中… {Math.round(progress * 100)}%（第一次要下載模型，會比較久）</p>}
         {err && <p className="error small">{err}</p>}
       </section>
@@ -259,6 +285,12 @@ export function MotionTool() {
               <p className="muted small">
                 共 {result.reps.length} 下{result.info.side ? `・看的是${result.info.side === 'left' ? '左' : '右'}側` : ''}・比例尺：{result.info.scale === 'height' ? '身高換算' : result.info.scale === 'trunk' ? '軀幹長度換算（較粗略）' : '無（沒身高或沒有站直的畫面）'}
               </p>
+              {result.info.legHidden > 0.2 && (
+                <p className="error small">
+                  有 {Math.round(result.info.legHidden * 100)}% 的畫面膝、踝被擋住（常見是槓片或箱子），位置是模型猜的，畫面上以灰圈表示；膝踝相關數字在擋住太多的那幾下不顯示。
+                  {exercise === 'hexbar' || exercise === 'deadlift' ? '要看膝蓋請改拍正面，或把鏡頭放在斜前方約 30 度、避開槓片。' : '請換個角度避開遮擋物。'}
+                </p>
+              )}
               <div className="chips">
                 {result.reps.map((r) => <button key={r.n} className="chip" onClick={() => { const v = videoRef.current; v.pause(); v.currentTime = r.start_t }}>第 {r.n} 下</button>)}
               </div>

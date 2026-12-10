@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeMotion, angle, cmPerPx, facing, median, pickSide, segmentReps } from './motion'
+import { analyzeMotion, angle, cmPerPx, facing, legTrust, median, pickSide, segmentReps } from './motion'
 
 // 假人：側面、面向畫面右邊；d = 0 站直、1 = 大腿平行
 function squatFrame(d, t) {
@@ -165,5 +165,37 @@ describe('弓箭步', () => {
     expect(reps).toHaveLength(3)
     expect(summary.lead).toBe('左 3 下')
     expect(summary.fppa_lead_deg).toBeGreaterThan(5)
+  })
+})
+
+describe('六角槓硬舉', () => {
+  // 側面、面向右；d = 0 站直、1 = 起始（槓在地上）
+  const frame = (d, hidden) => {
+    const hip = { x: 300 - 60 * d, y: 400 + 120 * d }
+    const th = (50 * d * Math.PI) / 180
+    const sh = { x: hip.x + Math.sin(th) * 200, y: hip.y - Math.cos(th) * 200 }
+    const wr = { x: sh.x, y: sh.y + 260 }
+    // 起始時槓片擋住：膝點被模型猜到很前面（大腿變很長）
+    const kn = hidden && d > 0.5 ? { x: hip.x + 330, y: 600 } : { x: 310 + 50 * d, y: 600 }
+    const lm = rig([[11, sh], [13, { x: sh.x, y: sh.y + 130 }], [15, wr], [23, hip], [25, kn], [27, { x: 300, y: 800 }], [29, { x: 285, y: 810 }], [31, { x: 340, y: 810 }]])
+    lm[0] = { x: sh.x + 30, y: sh.y - 100, v: 0.9 }
+    return lm
+  }
+  const seq = (hidden) => { const out = []; for (let i = 0; i <= 270; i++) { const t = i / 30; out.push({ t, lm: frame((1 + Math.cos((2 * Math.PI * t) / 3)) / 2, hidden) }) } return out }
+  it('膝點被擋住、亂飄 → 偵測得到，膝相關數字不給，軀幹數字照算', () => {
+    const f = seq(true)
+    expect(legTrust(f, 0).filter((x) => !x).length).toBeGreaterThan(50)
+    const { reps, summary, info } = analyzeMotion(f, { exercise: 'hexbar', view: 'side', heightCm: 170 })
+    expect(reps.length).toBeGreaterThanOrEqual(2)
+    expect(info.legHidden).toBeGreaterThan(0.2)
+    expect(summary.lockout_deg).toBeNull()
+    expect(summary.start_trunk_deg).toBeGreaterThan(45)
+    expect(Math.abs(summary.top_trunk_deg)).toBeLessThan(3)
+    expect(summary.early_trunk_deg).toBeLessThan(0)
+  })
+  it('沒被擋住 → 到頂角度有值', () => {
+    const { summary, info } = analyzeMotion(seq(false), { exercise: 'hexbar', view: 'side', heightCm: 170 })
+    expect(info.legHidden).toBe(0)
+    expect(summary.lockout_deg).toBeGreaterThan(165)
   })
 })

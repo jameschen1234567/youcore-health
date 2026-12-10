@@ -4,12 +4,12 @@
 
 import { fppa, pelvis, trunk as trunkLat } from './asym'
 
-export const EXERCISES = { squat: '深蹲', press: '站姿肩推', deadlift: '硬舉', bench: '臥推', row: '划船', lunge: '弓箭步', bss: '保加利亞分腿蹲' }
+export const EXERCISES = { squat: '深蹲', press: '站姿肩推', deadlift: '硬舉', hexbar: '六角槓硬舉', bench: '臥推', row: '划船', lunge: '弓箭步', bss: '保加利亞分腿蹲' }
 export const VIEWS = { side: '側面', front: '正面' }
-export const EX_VIEWS = { squat: ['side', 'front'], press: ['side', 'front'], deadlift: ['side'], bench: ['side'], row: ['side'], lunge: ['side', 'front'], bss: ['side', 'front'] }
-export const EQUIPMENT = { barbell: '槓鈴', dumbbell: '啞鈴', cable: '繩索', bodyweight: '徒手' }
+export const EX_VIEWS = { squat: ['side', 'front'], press: ['side', 'front'], deadlift: ['side'], hexbar: ['side', 'front'], bench: ['side'], row: ['side'], lunge: ['side', 'front'], bss: ['side', 'front'] }
+export const EQUIPMENT = { barbell: '槓鈴', hexbar: '六角槓', dumbbell: '啞鈴', cable: '繩索', bodyweight: '徒手' }
 export const EX_EQUIP = {
-  squat: ['barbell', 'dumbbell', 'bodyweight'], press: ['barbell', 'dumbbell'], deadlift: ['barbell', 'dumbbell'],
+  squat: ['barbell', 'dumbbell', 'bodyweight'], press: ['barbell', 'dumbbell'], deadlift: ['barbell', 'dumbbell'], hexbar: ['hexbar'],
   bench: ['barbell', 'dumbbell'], row: ['cable', 'dumbbell', 'barbell'], lunge: ['bodyweight', 'dumbbell', 'barbell'], bss: ['bodyweight', 'dumbbell', 'barbell'],
 }
 
@@ -17,6 +17,7 @@ export const EX_EQUIP = {
 export const MANUAL_CHECKS = {
   squat: [{ key: 'S6', label: '背部維持中立、胸挺起' }],
   deadlift: [{ key: 'D6', label: '下放時維持脊椎中立，沒有軀幹前屈' }],
+  hexbar: [{ key: 'H8', label: '全程維持脊椎中立' }],
   press: [{ key: 'P10', label: '上推時下巴內收、槓過額頭後頭回到槓下方' }],
   bench: [{ key: 'B6', label: '五點接觸：頭、上背、臀貼椅，雙腳貼地' }, { key: 'B7', label: '手腕打直（沒有往後折）' }],
   row: [{ key: 'R6', label: '背部維持中立（沒有圓背）' }],
@@ -28,10 +29,10 @@ export const MANUAL_CHECKS = {
 export const METRICS = {
   squat: {
     side: [
-      { key: 'thigh_deg', code: 'S1', label: '最低點大腿角度', unit: '度', hint: '0 = 大腿與地面平行；正數 = 髖低於膝' },
+      { key: 'thigh_deg', code: 'S1', leg: true, label: '最低點大腿角度', unit: '度', hint: '0 = 大腿與地面平行；正數 = 髖低於膝' },
       { key: 'trunk_range_deg', code: 'S2', label: '軀幹角度變化', unit: '度', hint: '整下動作軀幹前傾的最大與最小差' },
-      { key: 'hip_knee_lag_s', code: 'S3', label: '上升時髖膝時間差', unit: '秒', hint: '正數 = 膝先伸直、髖後到（臀部先翹起）' },
-      { key: 'heel_lift_cm', code: 'S4', label: '腳跟抬起', unit: '公分', est: true },
+      { key: 'hip_knee_lag_s', code: 'S3', leg: true, label: '上升時髖膝時間差', unit: '秒', hint: '正數 = 膝先伸直、髖後到（臀部先翹起）' },
+      { key: 'heel_lift_cm', code: 'S4', leg: true, label: '腳跟抬起', unit: '公分', est: true },
       { key: 'ecc_s', code: 'S7', label: '下蹲（離心）時間', unit: '秒' },
       { key: 'con_s', label: '站起（向心）時間', unit: '秒' },
     ],
@@ -47,10 +48,10 @@ export const METRICS = {
     side: [
       { key: 'hip_below_sh_cm', code: 'D1', label: '起始：髖低於肩', unit: '公分', est: true },
       { key: 'sh_ahead_cm', code: 'D1', label: '起始：肩在手腕前方', unit: '公分', est: true, hint: '0 = 肩在槓正上方' },
-      { key: 'early_trunk_deg', code: 'D2', label: '離地到膝高：軀幹前傾增加', unit: '度', hint: '正數 = 髖比肩先起來' },
+      { key: 'early_trunk_deg', code: 'D2', leg: true, label: '離地到膝高：軀幹前傾增加', unit: '度', hint: '正數 = 髖比肩先起來' },
       { key: 'elbow_min_deg', code: 'D3', label: '手肘最小角度', unit: '度', hint: '180 = 完全伸直' },
-      { key: 'bar_shin_cm', code: 'D4', label: '手腕離小腿最遠', unit: '公分', est: true, hint: '用手腕代替槓' },
-      { key: 'lockout_deg', code: 'D5', label: '到頂：肩－髖－膝角度', unit: '度', hint: '180 = 一直線' },
+      { key: 'bar_shin_cm', code: 'D4', leg: true, label: '手腕離小腿最遠', unit: '公分', est: true, hint: '用手腕代替槓' },
+      { key: 'lockout_deg', code: 'D5', leg: true, label: '到頂：肩－髖－膝角度', unit: '度', hint: '180 = 一直線' },
       { key: 'con_s', label: '拉起（向心）時間', unit: '秒' },
       { key: 'ecc_s', label: '下放（離心）時間', unit: '秒' },
     ],
@@ -76,6 +77,29 @@ export const METRICS = {
       { key: 'stance_hip', code: 'P5', label: '站距 ÷ 髖寬', unit: '' },
       { key: 'ecc_s', code: 'P3', label: '下放（離心）時間', unit: '秒' },
       { key: 'con_s', label: '上推（向心）時間', unit: '秒' },
+    ],
+  },
+  hexbar: {
+    // 側面拍，膝、踝常被槓片擋住 → 只用肩、髖、手；膝、踝相關數字改看正面
+    side: [
+      { key: 'start_trunk_deg', code: 'H1', label: '起始：軀幹前傾', unit: '度', hint: '0 = 直立；90 = 與地面平行' },
+      { key: 'hip_below_sh_cm', code: 'H1', label: '起始：髖低於肩', unit: '公分', est: true },
+      { key: 'early_trunk_deg', code: 'H2', label: '上升前 1/3：軀幹前傾增加', unit: '度', hint: '正數 = 髖比肩先起來' },
+      { key: 'elbow_min_deg', code: 'H3', label: '手肘最小角度', unit: '度', hint: '180 = 完全伸直' },
+      { key: 'top_trunk_deg', code: 'H4', label: '到頂：軀幹前傾', unit: '度', hint: '0 = 直立；負數 = 後仰' },
+      { key: 'lockout_deg', code: 'H4', label: '到頂：肩－髖－膝角度', unit: '度', hint: '180 = 一直線', leg: true },
+      { key: 'con_s', label: '拉起（向心）時間', unit: '秒' },
+      { key: 'ecc_s', label: '下放（離心）時間', unit: '秒' },
+    ],
+    front: [
+      { key: 'knee_ankle_ratio', code: 'H5', label: '膝距 ÷ 踝距（最小）', unit: '', hint: '小於 1 = 膝蓋比腳踝更靠內' },
+      { key: 'valgus_l_cm', code: 'H5', label: '畫面左側膝內偏', unit: '公分', est: true, hint: '正數 = 膝在踝的內側' },
+      { key: 'valgus_r_cm', code: 'H5', label: '畫面右側膝內偏', unit: '公分', est: true },
+      { key: 'wrist_diff_cm', code: 'H6', label: '上拉時左右手高低差（最大）', unit: '公分', est: true },
+      { key: 'pelvis_deg', code: 'H7', label: '骨盆傾斜（＋左高）', unit: '度' },
+      { key: 'trunk_lat_deg', code: 'H7', label: '軀幹側傾（＋向左）', unit: '度' },
+      { key: 'con_s', label: '拉起（向心）時間', unit: '秒' },
+      { key: 'ecc_s', label: '下放（離心）時間', unit: '秒' },
     ],
   },
   bench: {
@@ -106,9 +130,9 @@ export const METRICS = {
       { key: 'lead', label: '前腳', unit: '', text: true },
       { key: 'trunk_bottom_deg', code: 'L1', label: '最低點軀幹前傾', unit: '度', hint: '書上：軀幹與地面垂直；0 = 直立' },
       { key: 'trunk_range_deg', code: 'L1', label: '軀幹角度變化', unit: '度' },
-      { key: 'knee_over_toe_cm', code: 'L2', label: '最低點前膝超過腳尖', unit: '公分', est: true, hint: '書上：前膝在前腳正上方；負數 = 在腳尖後' },
-      { key: 'rear_knee_cm', code: 'L3', label: '最低點後膝離地', unit: '公分', est: true, hint: '書上：離地 3–5 cm' },
-      { key: 'thigh_deg', code: 'L4', label: '最低點前腳大腿角度', unit: '度', hint: '0 = 與地面平行' },
+      { key: 'knee_over_toe_cm', code: 'L2', leg: true, label: '最低點前膝超過腳尖', unit: '公分', est: true, hint: '書上：前膝在前腳正上方；負數 = 在腳尖後' },
+      { key: 'rear_knee_cm', code: 'L3', leg: true, label: '最低點後膝離地', unit: '公分', est: true, hint: '書上：離地 3–5 cm' },
+      { key: 'thigh_deg', code: 'L4', leg: true, label: '最低點前腳大腿角度', unit: '度', hint: '0 = 與地面平行' },
       { key: 'ecc_s', code: 'L5', label: '下蹲（離心）時間', unit: '秒', hint: '書上：前腳髖膝「慢慢」彎曲' },
       { key: 'con_s', label: '起身（向心）時間', unit: '秒' },
     ],
@@ -170,6 +194,48 @@ export function cmPerPx(frames, heightCm) {
   }
   const span = median(spans)
   return span && span > 50 ? (0.88 * heightCm) / span : null
+}
+
+/**
+ * 側面拍：膝、踝有沒有被擋住（槓片、箱子）。被擋住時 MediaPipe 會「猜」位置，常見的破綻是
+ * 大腿或小腿長度突然變長變短。以站直畫面的長度當基準：變長 20% 以上、變短 40% 以上
+ * （變短可能是腿往外轉造成的投影縮短，所以放寬），或可見度 < 0.5，就當這一格不可信。
+ */
+const segLen = (lm, a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y)
+const seen = (lm, i) => (lm[i].v ?? 1) >= 0.5
+
+/** 從站直（膝角 > 165°）的畫面取左右腳大腿、小腿長度基準；不夠 3 格的那側給 null */
+export function legRefs(lms) {
+  return [0, 1].map((s) => {
+    const [hp, kn, an] = [IDX.hip[s], IDX.kn[s], IDX.an[s]]
+    const st = lms.filter((lm) => lm && seen(lm, kn) && seen(lm, an) && (angle(lm[hp], lm[kn], lm[an]) ?? 0) > 165)
+    return st.length < 3 ? null : { thigh: median(st.map((lm) => segLen(lm, hp, kn))), shank: median(st.map((lm) => segLen(lm, kn, an))) }
+  })
+}
+
+/** 這一側的膝、踝可信嗎（refs 來自 legRefs；沒有基準時只看可見度） */
+export function legOk(lm, s, refs) {
+  const [hp, kn, an] = [IDX.hip[s], IDX.kn[s], IDX.an[s]]
+  if (!seen(lm, kn) || !seen(lm, an)) return false
+  const r = refs?.[s]
+  if (!r) return true
+  const near = (v, ref) => v / ref <= 1.2 && v / ref >= 0.6
+  return near(segLen(lm, hp, kn), r.thigh) && near(segLen(lm, kn, an), r.shank)
+}
+
+/** 畫骨架時要藏起來的點（膝、踝、腳跟、腳尖） */
+export function hiddenJoints(lm, refs) {
+  if (!lm) return null
+  const out = new Set()
+  for (const s of [0, 1]) if (!legOk(lm, s, refs)) for (const k of ['kn', 'an', 'heel', 'ft']) out.add(IDX[k][s])
+  return out
+}
+
+/** 每一格這一側的膝踝可不可信；沒有站直的畫面（臥推、坐姿）回傳 null（不檢查） */
+export function legTrust(frames, s) {
+  const refs = legRefs(frames.map((f) => f.lm))
+  if (!refs[s]) return null
+  return frames.map((f) => legOk(f.lm, s, refs))
 }
 
 const smooth = (a, w = 2) => a.map((_, i) => {
@@ -250,7 +316,9 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
   const midX = (f, k) => (P(f, k, 0).x + P(f, k, 1).x) / 2
 
   const legs = exercise === 'lunge' || exercise === 'bss'
+  const pull = exercise === 'deadlift' || exercise === 'hexbar'
   const track = exercise === 'squat' || legs ? 'hip' : 'wr'
+  const trust = view === 'side' ? legTrust(good, s) : null
   // 點到軀幹線（髖→肩）的有號距離（像素）
   const torsoSide = (f, pt) => {
     const sh = P(f, 'sh'), hp = P(f, 'hip'), L = Math.hypot(sh.x - hp.x, sh.y - hp.y) || 1
@@ -264,7 +332,7 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
   const scale = cm ?? trunkScale
   const minAmp = scale ? (legs ? 6 : 8) / scale : 0 // 至少動 8 公分（弓箭步 6）才算一下
   // firstDown：深蹲、弓箭步、臥推（槓從上方開始）、划船（手臂伸直開始）都是「起點 → 轉折 → 回起點」且起點訊號最小
-  const firstDown = exercise !== 'press' && exercise !== 'deadlift'
+  const firstDown = exercise !== 'press' && !pull
   const segs = segmentReps(ys, firstDown, minAmp)
   const y = smooth(ys)
 
@@ -295,7 +363,7 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
       const base = P(first, 'heel').y
       r.heel_lift_cm = round(C(Math.max(0, ...F.map((f) => base - P(f, 'heel').y))))
     }
-    if (exercise === 'squat' && view === 'front') {
+    if ((exercise === 'squat' || exercise === 'hexbar') && view === 'front') {
       let best = null, vl = 0, vr = 0
       for (const f of F) {
         const ad = Math.abs(P(f, 'an', 0).x - P(f, 'an', 1).x)
@@ -376,6 +444,30 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
       r.pelvis_deg = round(peak(vals(pelvis)))
       r.trunk_lat_deg = round(peak(vals(trunkLat)))
     }
+    if (exercise === 'hexbar' && view === 'side') {
+      r.start_trunk_deg = round(lean(first))
+      r.hip_below_sh_cm = round(C(P(first, 'hip').y - P(first, 'sh').y))
+      const rise = P(first, 'wr').y - P(top, 'wr').y
+      const third = con.find((f) => P(first, 'wr').y - P(f, 'wr').y >= rise / 3) ?? top
+      r.early_trunk_deg = round(lean(third) - lean(first))
+      r.elbow_min_deg = round(Math.min(...con.map((f) => angle(P(f, 'sh'), P(f, 'el'), P(f, 'wr')) ?? 180)))
+      r.top_trunk_deg = round(lean(top))
+      r.lockout_deg = round(angle(P(top, 'sh'), P(top, 'hip'), P(top, 'kn')))
+    }
+    if (exercise === 'hexbar' && view === 'front') {
+      r.wrist_diff_cm = round(C(Math.max(...con.map((f) => Math.abs(P(f, 'wr', 0).y - P(f, 'wr', 1).y)))))
+      const vals = (fn) => F.map((f) => fn(f.lm)).filter((v) => v != null && Number.isFinite(v))
+      const peak = (a) => a.reduce((x, v) => (x == null || Math.abs(v) > Math.abs(x) ? v : x), null)
+      r.pelvis_deg = round(peak(vals(pelvis)))
+      r.trunk_lat_deg = round(peak(vals(trunkLat)))
+    }
+    // 膝、踝被擋住超過 3 成的那一下：膝踝相關數字不給
+    if (trust) {
+      const idx = [], lo = g.start, hi = g.end
+      for (let i = lo; i <= hi; i++) idx.push(trust[i])
+      r.leg_hidden = round(idx.filter((x) => !x).length / idx.length, 2)
+      if (r.leg_hidden > 0.3) for (const m of list) if (m.leg) r[m.key] = null
+    }
     if (exercise === 'bench') {
       const b = top, st = first, en = good[g.end]
       const feet = Math.sign(P(st, 'an').x - P(st, 'sh').x) || 1
@@ -410,7 +502,8 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
       summary[m.key] = Object.entries(c).map(([k, n]) => `${k} ${n} 下`).join('、') || null
     } else summary[m.key] = round(median(reps.map((r) => r[m.key])), m.unit === '' ? 2 : m.unit === '秒' ? 2 : 1)
   }
-  return { reps, summary, info: { side: view === 'side' ? (s === 0 ? 'left' : 'right') : null, facing: dir, scale: cm ? 'height' : trunkScale ? 'trunk' : null, frames: good.length } }
+  const legHidden = trust ? round(trust.filter((x) => !x).length / trust.length, 2) : null
+  return { reps, summary, info: { legHidden, side: view === 'side' ? (s === 0 ? 'left' : 'right') : null, facing: dir, scale: cm ? 'height' : trunkScale ? 'trunk' : null, frames: good.length } }
 }
 
 /** 數字顯示 */

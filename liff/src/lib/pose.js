@@ -135,22 +135,28 @@ async function seekThrough(video, lm, { W, H, dur, step, onProgress, signal }) {
 }
 
 /** 在 canvas 畫骨架（線條顏色可依側別區分） */
-export function drawPose(ctx, lm, { color = '#7CD992', joint = '#fff', angles = false } = {}) {
+export function drawPose(ctx, lm, { color = '#7CD992', joint = '#fff', angles = false, hide = null } = {}) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   if (!lm) return
   const r = Math.max(3, ctx.canvas.width / 200)
   ctx.lineWidth = r
   ctx.strokeStyle = color
   for (const [a, b] of BONES) {
-    if ((lm[a].v ?? 1) < 0.3 || (lm[b].v ?? 1) < 0.3) continue
+    if ((lm[a].v ?? 1) < 0.3 || (lm[b].v ?? 1) < 0.3 || hide?.has(a) || hide?.has(b)) continue
     ctx.beginPath(); ctx.moveTo(lm[a].x, lm[a].y); ctx.lineTo(lm[b].x, lm[b].y); ctx.stroke()
   }
   ctx.fillStyle = joint
   for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]) {
     if ((lm[i].v ?? 1) < 0.3) continue
+    if (hide?.has(i)) continue
     ctx.beginPath(); ctx.arc(lm[i].x, lm[i].y, r, 0, Math.PI * 2); ctx.fill()
   }
-  if (angles) drawAngles(ctx, lm)
+  // 被擋住、位置是模型猜的點：只畫空心灰圈，不連線、不標角度
+  if (hide?.size) {
+    ctx.strokeStyle = 'rgba(200,200,200,.8)'; ctx.lineWidth = Math.max(1.5, r / 2)
+    for (const i of hide) { ctx.beginPath(); ctx.arc(lm[i].x, lm[i].y, r * 1.6, 0, Math.PI * 2); ctx.stroke() }
+  }
+  if (angles) drawAngles(ctx, lm, hide)
 }
 
 const ANG_JOINTS = [
@@ -167,7 +173,7 @@ const deg = (a, b, c) => {
  * 在骨架上標出畫面中的 2D 角度：側拍≈矢狀面、正拍≈額狀面
  * 關節角＝三點夾角（180＝打直）；軀幹＝肩中點－髖中點與鉛直線夾角；肩線／骨盆線＝與水平線夾角
  */
-export function drawAngles(ctx, lm) {
+export function drawAngles(ctx, lm, hide = null) {
   if (!lm) return
   const fs = Math.max(12, Math.round(ctx.canvas.width / 28))
   ctx.font = `bold ${fs}px system-ui, sans-serif`
@@ -177,7 +183,7 @@ export function drawAngles(ctx, lm) {
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x, y - fs * 0.65, w, fs * 1.3)
     ctx.fillStyle = color; ctx.fillText(text, x + fs * 0.25, y)
   }
-  const ok = (...i) => i.every((k) => (lm[k].v ?? 1) >= 0.5)
+  const ok = (...i) => i.every((k) => (lm[k].v ?? 1) >= 0.5 && !hide?.has(k))
   for (const side of [0, 1]) {
     const color = side === 0 ? '#FFD166' : '#7FDBFF'
     const off = side === 0 ? fs * 0.6 : -fs * 3.6
