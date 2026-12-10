@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
-import { listFootMeasurements, listOrders, requestDeletion } from '../lib/api'
+import { listFootMeasurements, listOrders } from '../lib/api'
 import { buildReport, toCm } from '../lib/foot'
 import { sortOrders } from '../lib/orders'
 import { fmtDate } from '../lib/format'
@@ -15,7 +15,6 @@ import { countMyUnread } from '../lib/feedback'
 
 export default function Me() {
   const { profile } = useAuth()
-  const [deletion, setDeletion] = useState('idle') // idle | confirm | sent | error
   const [orders, setOrders] = useState(null)
   const [foot, setFoot] = useState(null)
   const [loadError, setLoadError] = useState(false)
@@ -25,15 +24,6 @@ export default function Me() {
       .then(([o, f]) => { setOrders(sortOrders(o)); setFoot(buildReport(f)) })
       .catch(() => setLoadError(true))
   }, [profile.id])
-
-  const confirmDeletion = async () => {
-    try {
-      await requestDeletion(profile.id)
-      setDeletion('sent')
-    } catch {
-      setDeletion('error')
-    }
-  }
 
   return (
     <main className="page">
@@ -123,25 +113,7 @@ export default function Me() {
         </OrderCard>
       ))}
 
-      <section className="card">
-        <h2>個人資料</h2>
-        {deletion === 'idle' && (
-          <button className="btn ghost danger" onClick={() => setDeletion('confirm')}>
-            申請刪除我的全部資料
-          </button>
-        )}
-        {deletion === 'confirm' && (
-          <div className="confirm">
-            <p>送出後，我們會刪除您的量表、足部照片、量測結果與訂單紀錄，刪除後無法復原。確定要申請嗎？</p>
-            <div className="row">
-              <button className="btn ghost" onClick={() => setDeletion('idle')}>取消</button>
-              <button className="btn danger" onClick={confirmDeletion}>確定申請</button>
-            </div>
-          </div>
-        )}
-        {deletion === 'sent' && <p>已收到您的申請，我們會盡快處理並通知您。</p>}
-        {deletion === 'error' && <p className="error">送出失敗，請稍後再試，或直接聯繫客服。</p>}
-      </section>
+      <p className="center-text small"><Link className="muted" to="/me/privacy">資料與隱私 ›</Link></p>
     </main>
   )
 }

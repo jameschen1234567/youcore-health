@@ -602,3 +602,7 @@ fieldset.plain { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 .motion-rec summary { cursor: pointer; padding: 6px 0; }
 .motion-ang { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.6); background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
 .motion-ang.on { background: var(--brand); border-color: var(--brand); }
+
+/* 刪除申請原因（我的 › 資料與隱私） */
+.reason-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; }
+.reason-list label { display: flex; align-items: center; gap: 8px; }

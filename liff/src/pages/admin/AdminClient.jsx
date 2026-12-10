@@ -106,6 +106,7 @@ function DeletionPanel({ data, onDone, onChange }) {
     <section className="card danger-card">
       <h2>⚠️ 客戶申請刪除資料</h2>
       <p className="small">申請時間：{fmtDate(req.requested_at)}。刪除會一併移除足部照片、量表、疼痛地圖、量測與訂單紀錄，<b>無法復原</b>。</p>
+      <p className="small">申請原因：{req.reason || '（舊申請，沒有填原因）'}</p>
       {step === 'idle' && (
         <div className="row">
           <button className="btn ghost" onClick={async () => { try { await adminRejectDeletion(req.id); onChange() } catch { setStep('error') } }}>不處理（重複申請）</button>

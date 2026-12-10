@@ -10,6 +10,7 @@ import Points from './pages/Points'
 import MediaList from './pages/MediaList'
 import Consent from './pages/Consent'
 import Me from './pages/Me'
+import MePrivacy from './pages/MePrivacy'
 import ContentHome from './pages/ContentHome'
 import ContentDetail from './pages/ContentDetail'
 import News from './pages/News'
@@ -87,6 +88,7 @@ function Gate() {
           <Route path="/training" element={<Training />} />
           <Route path="/training/:sessionId" element={<TrainingSession />} />
           <Route path="/me" element={<Me />} />
+          <Route path="/me/privacy" element={<MePrivacy />} />
           <Route path="/points" element={<Points />} />
           <Route path="/media" element={<MediaList />} />
           <Route path="/booking" element={<BookingGate><Booking /></BookingGate>} />

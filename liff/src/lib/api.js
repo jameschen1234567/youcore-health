@@ -266,8 +266,8 @@ export async function listOrders(profileId) {
   return data
 }
 
-export async function requestDeletion(profileId) {
-  if (DEMO) return demoSet('deletion', new Date().toISOString())
-  const { error } = await supabase.from('deletion_requests').insert({ profile_id: profileId })
+export async function requestDeletion(profileId, reason) {
+  if (DEMO) { demoSet('deletion_reason', reason); return demoSet('deletion', new Date().toISOString()) }
+  const { error } = await supabase.from('deletion_requests').insert({ profile_id: profileId, reason })
   if (error) throw error
 }

@@ -8,7 +8,7 @@ const DEMO_CLIENT = { id: 'demo-user', display_name: '體驗用戶', role: 'clie
 
 function demoDeletion() {
   const at = demoGet('deletion')
-  return at ? [{ id: 'demo-del', profile_id: 'demo-user', requested_at: at, status: 'pending' }] : []
+  return at ? [{ id: 'demo-del', profile_id: 'demo-user', requested_at: at, status: 'pending', reason: demoGet('deletion_reason') }] : []
 }
 
 export const MEMBER_NO_RE = /^[A-Za-z0-9-]{1,20}$/
@@ -82,7 +82,7 @@ export async function adminGetClient(id) {
     q('questionnaire_responses', 'id, questionnaire_key, questionnaire_version, scores, computable, submitted_at', 'submitted_at'),
     q('pain_maps', 'id, regions, submitted_at', 'submitted_at'),
     supabase.from('orders').select(ORDER_FIELDS).eq('profile_id', id).order('created_at', { ascending: false }),
-    supabase.from('deletion_requests').select('id, requested_at, status').eq('profile_id', id).eq('status', 'pending'),
+    supabase.from('deletion_requests').select('id, requested_at, status, reason').eq('profile_id', id).eq('status', 'pending'),
   ])
   for (const r of [profile, foot, insoles, assessments, responses, painMaps, orders, deletion]) if (r.error) throw r.error
   if (!profile.data) return null
