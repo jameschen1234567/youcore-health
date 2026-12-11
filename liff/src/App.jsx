@@ -31,6 +31,8 @@ import { AnalyticsTracker, HeatOverlay } from './components/Analytics'
 import AdminClient from './pages/admin/AdminClient'
 import { MotionTool } from './pages/admin/AdminMotion'
 import { TestTool } from './pages/admin/AdminTests'
+import { BaseballTool } from './pages/admin/AdminBaseball'
+import Baseball from './pages/Baseball'
 import AdminFoods from './pages/admin/AdminFoods'
 import AdminBookings from './pages/admin/AdminBookings'
 import AdminCalendar from './pages/admin/AdminCalendar'
@@ -87,6 +89,7 @@ function Gate() {
           <Route path="/admin/learning" element={<AdminOnly><AdminModules /></AdminOnly>} />
           <Route path="/training" element={<Training />} />
           <Route path="/training/:sessionId" element={<TrainingSession />} />
+          <Route path="/baseball" element={<Baseball />} />
           <Route path="/me" element={<Me />} />
           <Route path="/me/privacy" element={<MePrivacy />} />
           <Route path="/points" element={<Points />} />
@@ -108,6 +111,7 @@ function Gate() {
           <Route path="/admin/client/:id" element={<AdminOnly><AdminClient /></AdminOnly>} />
           <Route path="/admin/client/:id/motion" element={<AdminOnly><MotionTool /></AdminOnly>} />
           <Route path="/admin/client/:id/tests" element={<AdminOnly><TestTool /></AdminOnly>} />
+          <Route path="/admin/client/:id/baseball" element={<AdminOnly><BaseballTool /></AdminOnly>} />
           <Route path="*" element={<Message title="找不到這個頁面" />} />
         </Routes>
   )

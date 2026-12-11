@@ -4,8 +4,34 @@
     {
       "name": "liff-demo",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "liff", "run", "dev", "--", "--port", "5180", "--strictPort"],
+      "runtimeArgs": [
+        "--prefix",
+        "liff",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5180",
+        "--strictPort"
+      ],
       "port": 5180
+    },
+    {
+      "name": "liff-admin-demo",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "liff",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5182",
+        "--strictPort",
+        "--mode",
+        "admindemo"
+      ],
+      "port": 5182
     }
   ]
 }

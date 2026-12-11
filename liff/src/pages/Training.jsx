@@ -21,6 +21,7 @@ import { isShareLoad } from '../lib/load'
 import TrainingLoadCard from '../components/TrainingLoadCard'
 import PerfCard from '../components/PerfCard'
 import { listPerf } from '../lib/perfApi'
+import { listBaseball } from '../lib/baseballApi'
 
 export default function Training() {
   const { profile } = useAuth()
@@ -29,6 +30,7 @@ export default function Training() {
 
   const [rhr, setRhr] = useState(null)
   const [perf, setPerf] = useState([])
+  const [baseball, setBaseball] = useState(0)
   const [syncTick, setSyncTick] = useState(0)
   const [target, setTarget] = useState(null)
   const member = isMember(profile)
@@ -42,6 +44,7 @@ export default function Training() {
       .catch(() => setError(true))
     reloadRhr()
     listPerf(profile.id).then(setPerf).catch(() => setPerf([]))
+    listBaseball(profile.id).then((r) => setBaseball(r.length)).catch(() => setBaseball(0))
     if (member) reloadTarget()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.id, member])
@@ -70,6 +73,12 @@ export default function Training() {
       )}
       {data && data.body.length > 0 && <BodyChartCard rows={data.body} target={member ? target?.target_weight_kg : null} info={data.info} age={data.age} />}
       {perf.length > 0 && <PerfCard rows={perf} />}
+      {baseball > 0 && (
+        <section className="card">
+          <div className="row spread"><h2>棒球員身體檢測</h2><Link className="link-btn" to="/baseball">查看 ›</Link></div>
+          <p className="muted small">雷達圖、跟職棒常模比較、左右對稱（共 {baseball} 次）。</p>
+        </section>
+      )}
       {data && data.sessions.length > 0 && <StrengthChartCard sessions={data.sessions} exercises={data.exercises} body={data.body} info={data.info} age={data.age} />}
       {data && data.sessions.length > 0 && <SessionList sessions={data.sessions} exercises={data.exercises} age={data.age} />}
     </main>
