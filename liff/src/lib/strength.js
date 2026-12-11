@@ -2,9 +2,12 @@
 //
 // 方法：NSCA %1RM–次數對照表 + RPE 修正
 //   1. 等效次數 = 實際次數 + (10 − RPE)；沒填 RPE 的組視為熱身，不推估（2026-11-28 James 決定）
+//      RPE < 7 的組也視為熱身、不推估：離力竭越遠，「還剩幾下」越估不準（2026-12-11 James 決定；
+//      7 是工程設定，不是文獻數字。RPE 越接近力竭越準的出處候選：Zourdos et al. 2016 JSCR，待 James 核對）
 //   2. 推估 1RM = 重量 ÷ 對照表百分比；非整數次數用前後兩格線性內插（12～15 下之間也線性內插）
 //   3. 等效次數 > 15 或重量／次數為 0 的組不列入
-//   4. 同一動作優先採用等效 ≤ 10 下的組（誤差較小）；沒有才採用 11～15 下的組
+//   4. 同一動作取所有可推估組的最高值；最高值來自等效 > 10 下的組時標「誤差較大」
+//      （2026-12-11 改：原本優先採用 ≤ 10 下的組，會讓輕鬆的低次數組蓋掉 85 kg × 10 這種較重的組）
 //
 // 對照表已核對（2026-12-01）：Sheppard & Triplett (2016), Essentials of Strength Training and Conditioning 4th ed., p.452
 //   （ACE 1-RM Bench-Press Assessment Protocol 重印表），13 個值全部一致。
@@ -15,10 +18,12 @@ export const NSCA_PCT_1RM = { 1: 100, 2: 95, 3: 93, 4: 90, 5: 87, 6: 85, 7: 83, 
 export const MAX_EFFECTIVE_REPS = 15
 /** 等效次數在這個以內算「誤差較小」，優先採用 */
 export const PREFERRED_MAX_REPS = 10
+/** RPE 低於這個值視為熱身，不推估 */
+export const MIN_RPE = 7
 
-/** RPE 換算成等效次數；RPE 沒填回傳 null（視為熱身，不推估） */
+/** RPE 換算成等效次數；RPE 沒填或低於 MIN_RPE 回傳 null（視為熱身，不推估） */
 export function effectiveReps(reps, rpe) {
-  if (rpe == null || rpe === '') return null
+  if (rpe == null || rpe === '' || Number(rpe) < MIN_RPE) return null
   return Number(reps) + (10 - Number(rpe))
 }
 
@@ -44,21 +49,18 @@ export function estimate1RM({ weight_kg, reps, rpe }) {
 }
 
 /**
- * 一組資料（同一動作）的最佳推估：優先用等效 ≤ 10 下的組，沒有才用 11～15 下。
- * 回傳 { e1rm, precise } 或 null
+ * 一組資料（同一動作）的最佳推估：取所有可推估組的最高值；
+ * 該組等效次數 ≤ 10 下為 precise。回傳 { e1rm, precise } 或 null
  */
 export function bestE1RM(sets) {
-  let precise = null
-  let loose = null
+  let best = null
   for (const s of sets ?? []) {
     const v = estimate1RM(s)
     if (v == null) continue
-    if (effectiveReps(s.reps, s.rpe) <= PREFERRED_MAX_REPS) precise = Math.max(precise ?? 0, v)
-    else loose = Math.max(loose ?? 0, v)
+    const precise = effectiveReps(s.reps, s.rpe) <= PREFERRED_MAX_REPS
+    if (!best || v > best.e1rm || (v === best.e1rm && precise && !best.precise)) best = { e1rm: v, precise }
   }
-  if (precise != null) return { e1rm: precise, precise: true }
-  if (loose != null) return { e1rm: loose, precise: false }
-  return null
+  return best
 }
 
 /**

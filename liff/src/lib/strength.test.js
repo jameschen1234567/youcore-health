@@ -72,8 +72,28 @@ describe('六角槓硬舉實例（2026-11-27）', () => {
   it('熱身組不列入，採用 85 × 10 @8（等效 12 下，67%）', () => {
     expect(bestE1RM(sets)).toEqual({ e1rm: 126.9, precise: false })
   })
-  it('有 10 下以內的組時優先採用', () => {
-    expect(bestE1RM([...sets, { weight_kg: 100, reps: 5, rpe: 8 }])).toEqual({ e1rm: 120.5, precise: true }) // 等效 7 下 → 83%
+  it('80 × 10 @6.5 低於 RPE 7，視為熱身', () => {
+    expect(estimate1RM(sets[3])).toBeNull()
+  })
+  it('取最高值：10 下以內的組比較低時不蓋掉高次數組', () => {
+    expect(bestE1RM([...sets, { weight_kg: 100, reps: 5, rpe: 8 }])).toEqual({ e1rm: 126.9, precise: false }) // 100×5@8 → 120.5
+  })
+  it('10 下以內的組比較高時採用並標為精確', () => {
+    expect(bestE1RM([...sets, { weight_kg: 110, reps: 5, rpe: 8 }])).toEqual({ e1rm: 132.5, precise: true }) // 等效 7 下 → 83%
+  })
+})
+
+describe('六角槓硬舉實例（2026-12-04）：輕鬆的低次數組不能蓋掉 85 × 10', () => {
+  const sets = [
+    { weight_kg: 20, reps: 10, rpe: null }, { weight_kg: 60, reps: 5, rpe: null }, { weight_kg: 70, reps: 3, rpe: 6 },
+    { weight_kg: 80, reps: 2, rpe: 6.5 }, { weight_kg: 85, reps: 10, rpe: 8 }, { weight_kg: 85, reps: 10, rpe: 9 },
+  ]
+  it('RPE 6～6.5 的組不推估', () => {
+    expect(estimate1RM(sets[2])).toBeNull()
+    expect(estimate1RM(sets[3])).toBeNull()
+  })
+  it('採用 85 × 10 @8 = 126.9，標誤差較大（原本誤算 93）', () => {
+    expect(bestE1RM(sets)).toEqual({ e1rm: 126.9, precise: false })
   })
 })
 
