@@ -614,3 +614,10 @@ fieldset.plain { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 .bb-table th { text-align: left; white-space: normal; }
 .bb-table td { white-space: nowrap; }
 .sets-table tr.on td { background: #EEF3EA; }
+.motion-path { top: 48px; }
+.motion-curve svg { width: 100%; max-width: 420px; height: auto; display: block; }
+/* 折線圖點選數值（2026-12-14） */
+.chart .tip-line { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .tip-box { fill: var(--surface); stroke: var(--line); stroke-width: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.15)); }
+.chart .tip-head { font-size: 10px; fill: var(--ink-soft); }
+.chart .tip-val { font-size: 11px; font-weight: 600; fill: var(--ink); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeMotion, angle, cmPerPx, facing, legTrust, median, pickSide, segmentReps } from './motion'
+import { analyzeMotion, angle, barPoint, cmPerPx, facing, legTrust, median, metricsFor, midfootX, pickSide, segmentReps } from './motion'
 
 // 假人：側面、面向畫面右邊；d = 0 站直、1 = 大腿平行
 function squatFrame(d, t) {
@@ -197,5 +197,76 @@ describe('六角槓硬舉', () => {
     const { summary, info } = analyzeMotion(seq(false), { exercise: 'hexbar', view: 'side', heightCm: 170 })
     expect(info.legHidden).toBe(0)
     expect(summary.lockout_deg).toBeGreaterThan(165)
+  })
+})
+
+// ── 速度、功率、轉折停留、槓路徑（2026-12-13）──
+describe('速度與槓路徑（深蹲側面，槓＝肩）', () => {
+  const { reps, summary } = analyzeMotion(squatFrames(3), { exercise: 'squat', view: 'side', heightCm: 170, loadKg: 60 })
+  it('向心平均速度約 0.44 m/s，最高速度更快', () => {
+    expect(summary.mcv_ms).toBeGreaterThan(0.35)
+    expect(summary.mcv_ms).toBeLessThan(0.55)
+    expect(summary.pcv_ms).toBeGreaterThan(summary.mcv_ms)
+  })
+  it('功率＝重量 × 9.81 × 平均速度', () => {
+    expect(reps[0].power_w).toBe(Math.round(60 * 9.81 * reps[0].mcv_ms))
+  })
+  it('三下一樣快 → 速度下降約 0', () => {
+    expect(Math.abs(summary.vl_pct)).toBeLessThanOrEqual(3)
+  })
+  it('底部停留約 0.43 秒（離轉折點 5% 以內）', () => {
+    expect(summary.hold_s).toBeGreaterThan(0.3)
+    expect(summary.hold_s).toBeLessThan(0.6)
+  })
+  it('肩離中足最遠約 7.7 公分、前後擺動約 10 公分', () => {
+    expect(summary.path_midfoot_cm).toBeGreaterThan(6.5)
+    expect(summary.path_midfoot_cm).toBeLessThan(9)
+    expect(summary.path_sway_cm).toBeGreaterThan(9)
+    expect(summary.path_sway_cm).toBeLessThan(12)
+  })
+  it('沒填重量 → 功率 null；沒身高 → 速度 null', () => {
+    expect(analyzeMotion(squatFrames(2), { exercise: 'squat', view: 'side', heightCm: 170 }).summary.power_w).toBeNull()
+    expect(analyzeMotion(squatFrames(2), { exercise: 'squat', view: 'side' }).summary.mcv_ms).toBeNull()
+  })
+  it('速度下降：後面變慢會反映在最後一下', () => {
+    const f = squatFrames(3)
+    const slow = f.map((x) => ({ ...x, t: x.t <= 6 ? x.t : 6 + (x.t - 6) * 1.5 })) // 第 3 下慢 1.5 倍
+    const r = analyzeMotion(slow, { exercise: 'squat', view: 'side', heightCm: 170 })
+    expect(r.summary.vl_pct).toBeGreaterThan(25)
+  })
+})
+
+describe('槓點與中足', () => {
+  const lm = squatFrame(0, 0).lm
+  it('深蹲側面看肩、正面取左右中點', () => {
+    expect(barPoint(lm, 'squat', 'side', 0)).toBe(lm[11])
+    expect(barPoint(lm, 'press', 'front', 0)).toEqual({ x: (lm[15].x + lm[16].x) / 2, y: (lm[15].y + lm[16].y) / 2 })
+    expect(midfootX(lm, 0)).toBe(312.5)
+  })
+  it('只有側面站姿動作有槓路徑項目；每個動作都有速度項目', () => {
+    expect(metricsFor('squat', 'side').some((m) => m.key === 'path_midfoot_cm')).toBe(true)
+    expect(metricsFor('squat', 'front').some((m) => m.key === 'path_midfoot_cm')).toBe(false)
+    expect(metricsFor('row', 'side').some((m) => m.key === 'mcv_ms')).toBe(true)
+  })
+})
+
+describe('肩推下放深度型態', () => {
+  const press = (elbowDrop) => cyc((d) => rig([
+    [11, { x: 300, y: 300 }], [13, lerpP({ x: 300, y: 300 + elbowDrop }, { x: 300, y: 170 }, d)], [15, lerpP({ x: 305, y: 280 }, { x: 300, y: 40 }, d)],
+    [23, { x: 300, y: 500 }], [25, { x: 300, y: 650 }], [27, { x: 300, y: 800 }], [29, { x: 285, y: 810 }], [31, { x: 340, y: 810 }],
+  ]).map((p, i) => (i === 0 ? { x: 310, y: 220, v: 0.9 } : p)))
+  it('手肘低於肩 30 px（約 7.7 公分）→ B 完整下放', () => {
+    const r = analyzeMotion(press(30), { exercise: 'press', view: 'side', heightCm: 170 })
+    expect(r.reps).toHaveLength(3)
+    expect(r.summary.elbow_below_sh_cm).toBeGreaterThan(6)
+    expect(r.summary.depth_variant).toMatch(/^B/)
+  })
+  it('手肘只低 5 px（約 1.3 公分）→ A 到肩高', () => {
+    expect(analyzeMotion(press(5), { exercise: 'press', view: 'side', heightCm: 170 }).summary.depth_variant).toMatch(/^A/)
+  })
+  it('啞鈴高度曲線：頂端約在肩上 67 公分', () => {
+    const c = analyzeMotion(press(30), { exercise: 'press', view: 'side', heightCm: 170 }).reps[0].curve
+    expect(c.length).toBeGreaterThan(10)
+    expect(Math.max(...c.map((p) => p[1]))).toBeGreaterThan(60)
   })
 })

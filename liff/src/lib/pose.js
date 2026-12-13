@@ -135,10 +135,11 @@ async function seekThrough(video, lm, { W, H, dur, step, onProgress, signal }) {
 }
 
 /** 在 canvas 畫骨架（線條顏色可依側別區分） */
-export function drawPose(ctx, lm, { color = '#7CD992', joint = '#fff', angles = false, hide = null } = {}) {
+export function drawPose(ctx, lm, { color = '#7CD992', joint = '#fff', angles = false, hide = null, trail = null, plumbX = null } = {}) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   if (!lm) return
   const r = Math.max(3, ctx.canvas.width / 200)
+  drawPath(ctx, trail, plumbX, r)
   ctx.lineWidth = r
   ctx.strokeStyle = color
   for (const [a, b] of BONES) {
@@ -157,6 +158,28 @@ export function drawPose(ctx, lm, { color = '#7CD992', joint = '#fff', angles = 
     for (const i of hide) { ctx.beginPath(); ctx.arc(lm[i].x, lm[i].y, r * 1.6, 0, Math.PI * 2); ctx.stroke() }
   }
   if (angles) drawAngles(ctx, lm, hide)
+}
+
+/**
+ * 槓（或啞鈴）軌跡：最近走過的點連成線，越舊越淡；plumbX＝中足垂直線（虛線）
+ */
+export function drawPath(ctx, trail, plumbX, r = 3) {
+  if (plumbX != null) {
+    ctx.save()
+    ctx.setLineDash([r * 3, r * 2]); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = Math.max(1.5, r / 2)
+    ctx.beginPath(); ctx.moveTo(plumbX, 0); ctx.lineTo(plumbX, ctx.canvas.height); ctx.stroke()
+    ctx.restore()
+  }
+  if (!trail?.length) return
+  ctx.save()
+  ctx.lineWidth = r; ctx.lineCap = 'round'
+  for (let i = 1; i < trail.length; i++) {
+    ctx.strokeStyle = `rgba(255,196,0,${0.25 + (0.75 * i) / trail.length})`
+    ctx.beginPath(); ctx.moveTo(trail[i - 1].x, trail[i - 1].y); ctx.lineTo(trail[i].x, trail[i].y); ctx.stroke()
+  }
+  const p = trail.at(-1)
+  ctx.fillStyle = '#FFC400'; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.8, 0, Math.PI * 2); ctx.fill()
+  ctx.restore()
 }
 
 const ANG_JOINTS = [

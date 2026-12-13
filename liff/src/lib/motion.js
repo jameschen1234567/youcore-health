@@ -149,7 +149,51 @@ export const METRICS = {
 // 保加利亞分腿蹲：Essentials 沒有這個動作，先沿用弓箭步；後腳墊高，後膝離地不適用
 METRICS.bss = { side: METRICS.lunge.side.filter((m) => m.key !== 'rear_knee_cm'), front: METRICS.lunge.front }
 
-export const metricsFor = (exercise, view) => METRICS[exercise]?.[view] ?? null
+// ── 每個動作共用：速度、功率、轉折停留（2026-12-13，參考 X 上的 AI 動作分析影片）──
+// 速度是手機影片＋骨架點換算，準確度比不上線性位移感測器，一律標估計
+// 速度下降 % 的做法（跟整組最快那下比）出處候選：González-Badillo & Sánchez-Medina，待 James 核對
+export const SPEED_METRICS = [
+  { key: 'hold_s', label: '轉折停留時間', unit: '秒', hint: '肩推、硬舉＝頂端；深蹲、臥推＝底部' },
+  { key: 'mcv_ms', label: '向心平均速度', unit: 'm/s', est: true },
+  { key: 'pcv_ms', label: '向心最高速度', unit: 'm/s', est: true },
+  { key: 'vl_pct', label: '比最快那下慢了', unit: '%', est: true, hint: '中位數欄＝最後一下，看整組疲勞' },
+  { key: 'power_w', label: '平均功率（只算外加重量）', unit: 'W', est: true, hint: '要填重量；重量 × 9.81 × 平均速度' },
+]
+// 側面、站著做的動作：槓（或啞鈴）路徑對中足垂直線
+const PATH_EX = ['squat', 'press', 'deadlift', 'hexbar']
+export const PATH_METRICS = [
+  { key: 'path_midfoot_cm', label: '槓路徑離中足垂直線最遠', unit: '公分', est: true, hint: '深蹲看肩、其他看手腕' },
+  { key: 'path_sway_cm', label: '槓路徑前後擺動範圍', unit: '公分', est: true },
+]
+// 肩推下放深度：A＝手肘約到肩高、B＝手肘低於肩（完整下放）。兩種都正確，只標型態不扣分
+// 5 公分是工程設定，不是文獻數字
+export const PRESS_DEPTH_CM = 5
+export const PRESS_DEPTH = [
+  { key: 'depth_variant', label: '下放深度型態', text: true, hint: `A＝手肘約到肩高；B＝手肘低於肩 ${PRESS_DEPTH_CM} 公分以上（完整下放）。兩種都正確` },
+  { key: 'elbow_below_sh_cm', label: '底部手肘低於肩膀', unit: '公分', est: true },
+]
+export const metricsFor = (exercise, view) => {
+  const base = METRICS[exercise]?.[view]
+  if (!base) return null
+  return [
+    ...base,
+    ...(exercise === 'press' ? PRESS_DEPTH : []),
+    ...(view === 'side' && PATH_EX.includes(exercise) ? PATH_METRICS : []),
+    ...SPEED_METRICS,
+  ]
+}
+
+/** 代表槓（或啞鈴）的點：深蹲＝肩、弓箭步類＝髖、其他＝手腕；正面取左右中點 */
+export function barPoint(lm, exercise, view, side) {
+  if (!lm) return null
+  const k = exercise === 'squat' ? 'sh' : exercise === 'lunge' || exercise === 'bss' ? 'hip' : 'wr'
+  const [a, b] = IDX_BAR[k]
+  if (view === 'front') return { x: (lm[a].x + lm[b].x) / 2, y: (lm[a].y + lm[b].y) / 2 }
+  return lm[side === 1 ? b : a]
+}
+const IDX_BAR = { sh: [11, 12], hip: [23, 24], wr: [15, 16] }
+/** 中足（腳跟與腳尖中點）x；side 0＝左 */
+export const midfootX = (lm, side) => (lm[side === 1 ? 30 : 29].x + lm[side === 1 ? 32 : 31].x) / 2
 
 const IDX = { nose: 0, sh: [11, 12], el: [13, 14], wr: [15, 16], hip: [23, 24], kn: [25, 26], an: [27, 28], heel: [29, 30], ft: [31, 32] }
 
@@ -284,21 +328,35 @@ export function segmentReps(ys, firstDown, minAmp) {
   return reps
 }
 
-/** 一段（a → b）真正在動的時間：離開起點 5% 到距離終點 5% */
-function phaseTime(frames, y, a, b) {
+/** 一段（a → b）真正在動的區間：離開起點 5% 到距離終點 5%；回傳 [s, e] 或 null */
+function phaseIdx(y, a, b) {
   const amp = y[b] - y[a]
   if (!amp) return null
   let s = a, e = b
   for (let i = a; i <= b; i++) if (y[i] != null && (y[i] - y[a]) / amp >= 0.05) { s = i; break }
   for (let i = a; i <= b; i++) if (y[i] != null && (y[i] - y[a]) / amp >= 0.95) { e = i; break }
-  return frames[e].t - frames[s].t
+  return [s, e]
+}
+function phaseTime(frames, y, a, b) {
+  const w = phaseIdx(y, a, b)
+  return w ? frames[w[1]].t - frames[w[0]].t : null
+}
+/** 轉折點附近停留的時間：離轉折點不到這一下幅度 5% 的連續區間 */
+function holdTime(frames, y, start, turn) {
+  const amp = Math.abs(y[turn] - y[start])
+  if (!amp) return null
+  const near = (i) => y[i] != null && Math.abs(y[i] - y[turn]) <= amp * 0.05
+  let l = turn, r = turn
+  while (l > 0 && near(l - 1)) l--
+  while (r < y.length - 1 && near(r + 1)) r++
+  return frames[r].t - frames[l].t
 }
 
 /**
  * 主程式：回傳 { reps: [{ n, start_t, end_t, ...數字 }], summary: { 各項中位數 }, info }
  * 數字單位：公分（需要身高）、度、秒；量不到的給 null
  */
-export function analyzeMotion(frames, { exercise, view, heightCm }) {
+export function analyzeMotion(frames, { exercise, view, heightCm, loadKg }) {
   const list = metricsFor(exercise, view)
   if (!list) throw new Error('UNSUPPORTED')
   const good = frames.filter((f) => f.lm)
@@ -335,6 +393,10 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
   const firstDown = exercise !== 'press' && !pull
   const segs = segmentReps(ys, firstDown, minAmp)
   const y = smooth(ys)
+  // 速度用的訊號：槓（或啞鈴）點的 y；划船用手腕離軀幹的距離
+  const by = exercise === 'row' ? y : smooth(good.map((f) => barPoint(f.lm, exercise, view, s).y))
+  const mps = (px, dt) => { const c = C(px); return c == null || !(dt > 0) ? null : c / 100 / dt }
+  const load = Number(loadKg) > 0 ? Number(loadKg) : null
 
   const reps = segs.map((g, n) => {
     const F = good.slice(g.start, g.end + 1)
@@ -346,6 +408,45 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
     r.ecc_s = round(phaseTime(good, y, eccA, eccB), 2)
     r.con_s = round(phaseTime(good, y, conA, conB), 2)
     const con = good.slice(conA, conB + 1)
+    r.hold_s = round(holdTime(good, y, g.start, g.turn), 2)
+    const w = phaseIdx(by, conA, conB)
+    if (w) {
+      const [a, b] = w
+      r.mcv_ms = round(mps(Math.abs(by[b] - by[a]), good[b].t - good[a].t), 2)
+      // 最高速度：用至少 0.1 秒的區間算，避免單格骨架抖動造成假的尖峰
+      let pk = null
+      for (let i = a, j = a; i < b; i++) {
+        while (j < b && good[j].t - good[i].t < 0.1) j++
+        if (good[j].t - good[i].t < 0.1) break
+        const v = mps(Math.abs(by[j] - by[i]), good[j].t - good[i].t)
+        if (v != null && (pk == null || v > pk)) pk = v
+      }
+      r.pcv_ms = round(pk, 2)
+      r.power_w = load && r.mcv_ms != null ? Math.round(load * 9.81 * r.mcv_ms) : null
+    }
+    if (view === 'side' && PATH_EX.includes(exercise)) {
+      const mf = midfootX(first.lm, s)
+      const xs = F.map((f) => barPoint(f.lm, exercise, view, s).x)
+      r.path_midfoot_cm = round(C(Math.max(...xs.map((x) => Math.abs(x - mf)))))
+      r.path_sway_cm = round(C(Math.max(...xs) - Math.min(...xs)))
+    }
+    if (exercise === 'press') {
+      // 底部＝這一下的起點與終點，取比較深的；正面取左右平均
+      const below = (f) => (view === 'front'
+        ? ((P(f, 'el', 0).y - P(f, 'sh', 0).y) + (P(f, 'el', 1).y - P(f, 'sh', 1).y)) / 2
+        : P(f, 'el').y - P(f, 'sh').y)
+      const cmv = C(Math.max(below(first), below(good[g.end])))
+      r.elbow_below_sh_cm = round(cmv)
+      r.depth_variant = cmv == null ? null : cmv > PRESS_DEPTH_CM ? 'B 完整下放' : 'A 到肩高'
+      // 啞鈴（手腕）在肩線上方幾公分的曲線，給結果頁畫圖；取 24 點
+      const n = F.length, k = Math.max(1, Math.floor(n / 24))
+      r.curve = []
+      for (let i = 0; i < n; i += k) {
+        const f = F[i], h = C(view === 'front' ? ((P(f, 'sh', 0).y + P(f, 'sh', 1).y) - (P(f, 'wr', 0).y + P(f, 'wr', 1).y)) / 2 : P(f, 'sh').y - P(f, 'wr').y)
+        if (h != null) r.curve.push([round(f.t - first.t, 2), round(h)])
+      }
+      if (!r.curve.length) r.curve = null
+    }
 
     if (exercise === 'squat' && view === 'side') {
       const hp = P(top, 'hip'), kn = P(top, 'kn')
@@ -494,14 +595,19 @@ export function analyzeMotion(frames, { exercise, view, heightCm }) {
     return r
   })
 
+  // 速度下降：每一下跟整組最快那下比
+  const fastest = Math.max(0, ...reps.map((r) => r.mcv_ms ?? 0))
+  for (const r of reps) r.vl_pct = fastest > 0 && r.mcv_ms != null ? round((1 - r.mcv_ms / fastest) * 100, 0) : null
   const summary = {}
   for (const m of list) {
     if (m.text) {
       const c = {}
       for (const r of reps) if (r[m.key]) c[r[m.key]] = (c[r[m.key]] ?? 0) + 1
       summary[m.key] = Object.entries(c).map(([k, n]) => `${k} ${n} 下`).join('、') || null
-    } else summary[m.key] = round(median(reps.map((r) => r[m.key])), m.unit === '' ? 2 : m.unit === '秒' ? 2 : 1)
+    } else summary[m.key] = round(median(reps.map((r) => r[m.key])), m.unit === '' || m.unit === '秒' || m.unit === 'm/s' ? 2 : m.unit === 'W' || m.unit === '%' ? 0 : 1)
   }
+  // 速度下降的「中位數」欄改放最後一下（整組疲勞）
+  summary.vl_pct = reps.length ? reps.at(-1).vl_pct : null
   const legHidden = trust ? round(trust.filter((x) => !x).length / trust.length, 2) : null
   return { reps, summary, info: { legHidden, side: view === 'side' ? (s === 0 ? 'left' : 'right') : null, facing: dir, scale: cm ? 'height' : trunkScale ? 'trunk' : null, frames: good.length } }
 }

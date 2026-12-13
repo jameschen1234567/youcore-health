@@ -2,7 +2,7 @@
 // 影片只在瀏覽器裡跑 MediaPipe，不上傳；只存數字、勾選與備註。門檻還沒定，所以不顯示紅黃綠。
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { EQUIPMENT, EXERCISES, EX_EQUIP, EX_VIEWS, MANUAL_CHECKS, VIEWS, analyzeMotion, fmtMetric, hiddenJoints, legRefs, metricsFor } from '../../lib/motion'
+import { EQUIPMENT, EXERCISES, EX_EQUIP, EX_VIEWS, MANUAL_CHECKS, VIEWS, analyzeMotion, barPoint, fmtMetric, hiddenJoints, legRefs, metricsFor, midfootX } from '../../lib/motion'
 import { QUALITY, analyzeVideo, defaultQuality, detect, drawPose, frameAt, getLandmarker } from '../../lib/pose'
 import { deleteMotion, listMotion, saveMotion } from '../../lib/motionApi'
 import { getProfileInfo } from '../../lib/training'
@@ -76,6 +76,7 @@ export function MotionTool() {
   const [busy, setBusy] = useState(false)
   const [quality, setQuality] = useState(defaultQuality)
   const [showAng, setShowAng] = useState(false)
+  const [showPath, setShowPath] = useState(true)
   const angRef = useRef(false); angRef.current = showAng
   const viewRef = useRef('side'); viewRef.current = view
   const [cam, setCam] = useState('environment') // environment＝後鏡頭、user＝前鏡頭
@@ -87,7 +88,7 @@ export function MotionTool() {
   useEffect(() => { if (!EX_VIEWS[exercise].includes(view)) setView(EX_VIEWS[exercise][0]) }, [exercise, view])
   useEffect(() => { if (!EX_EQUIP[exercise].includes(equipment)) setEquipment(EX_EQUIP[exercise][0]) }, [exercise, equipment])
   // 換動作或角度：已經有骨架資料就直接重算
-  useEffect(() => { if (frames) setResult(analyzeMotion(frames, { exercise, view, heightCm: info?.height_cm })) }, [frames, exercise, view, info])
+  useEffect(() => { if (frames) setResult(analyzeMotion(frames, { exercise, view, heightCm: info?.height_cm, loadKg: load })) }, [frames, exercise, view, info, load])
 
   function pickFile(e) {
     const f = e.target.files?.[0]; e.target.value = ''
@@ -201,17 +202,23 @@ export function MotionTool() {
     const v = videoRef.current, c = canvasRef.current
     if (!v || !c || !frames || mode !== 'done') return
     const refs = view === 'side' ? legRefs(frames.map((f) => f.lm)) : null
+    // 軌跡：最近 2 秒槓（或啞鈴）走過的點；側面站姿動作加中足垂直線（用第一個有骨架的畫面）
+    const side = result?.info.side === 'right' ? 1 : 0
+    const firstLm = frames.find((f) => f.lm)?.lm
+    const plumbX = view === 'side' && ['squat', 'press', 'deadlift', 'hexbar'].includes(exercise) && firstLm ? midfootX(firstLm, side) : null
     const draw = () => {
       if (v.videoWidth && c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight }
-      const lm = frameAt(frames, v.currentTime)?.lm
-      drawPose(c.getContext('2d'), lm, { angles: angRef.current, hide: refs ? hiddenJoints(lm, refs) : null })
+      const t = v.currentTime
+      const lm = frameAt(frames, t)?.lm
+      const trail = showPath ? frames.filter((f) => f.lm && f.t <= t && f.t >= t - 2).map((f) => barPoint(f.lm, exercise, view, side)) : null
+      drawPose(c.getContext('2d'), lm, { angles: angRef.current, hide: refs ? hiddenJoints(lm, refs) : null, trail, plumbX: showPath ? plumbX : null })
     }
     let raf = 0
     const tick = () => { draw(); raf = requestAnimationFrame(tick) }
     tick()
     v.addEventListener('seeked', draw)
     return () => { cancelAnimationFrame(raf); v.removeEventListener('seeked', draw) }
-  }, [frames, mode, view])
+  }, [frames, mode, view, exercise, result, showPath])
 
   async function save() {
     setBusy(true); setErr('')
@@ -259,8 +266,10 @@ export function MotionTool() {
           <video ref={videoRef} src={live ? undefined : src?.url} playsInline controls={mode === 'done'} preload="auto" />
           <canvas ref={canvasRef} />
           {(live || mode === 'done') && <AngleToggle on={showAng} onChange={setShowAng} />}
+          {mode === 'done' && <button type="button" className={`motion-ang motion-path ${showPath ? 'on' : ''}`} aria-pressed={showPath} onClick={() => setShowPath(!showPath)}>軌跡 {showPath ? '開' : '關'}</button>}
         </div>
         {showAng && (live || mode === 'done') && <p className="muted small">{ANGLE_NOTE}</p>}
+        {showPath && mode === 'done' && <p className="muted small">黃線＝最近 2 秒槓（或啞鈴）走過的路線：深蹲看肩、弓箭步看髖、其他看手腕。白色虛線＝中足垂直線（側面）。</p>}
         {live && <p className="muted small">{mode === 'recording' ? '錄影中…' : '鏡頭畫面上的骨架是即時預覽；錄完會直接用錄影時的骨架出結果。'}</p>}
         {src && mode === 'idle' && <button className="btn primary" onClick={() => run()}>開始分析（{QUALITY[quality].label}）</button>}
         {mode === 'done' && used && (
@@ -308,6 +317,7 @@ export function MotionTool() {
                   </tbody>
                 </table>
               </div>
+              {exercise === 'press' && result.reps.some((r) => r.curve) && <PressCurve reps={result.reps} />}
               <h3 className="small">教練勾選（影片量不到的項目）</h3>
               {(MANUAL_CHECKS[exercise] ?? []).map((c) => (
                 <div key={c.key} className="row motion-gap small">
@@ -324,6 +334,33 @@ export function MotionTool() {
         </section>
       )}
     </main>
+  )
+}
+
+// 肩推：每一下手腕在肩線上方幾公分（估計），疊在同一張圖比較
+const CURVE_COLORS = ['#2E7D5B', '#E0A100', '#3B82C4', '#C0504D', '#7B5EA7', '#4BA3A3']
+export function PressCurve({ reps }) {
+  const rs = reps.filter((r) => r.curve?.length)
+  const W = 320, H = 160, pad = 28
+  const tMax = Math.max(...rs.flatMap((r) => r.curve.map((p) => p[0]))) || 1
+  const hs = rs.flatMap((r) => r.curve.map((p) => p[1]))
+  const lo = Math.min(0, ...hs), hi = Math.max(10, ...hs)
+  const X = (t) => pad + (t / tMax) * (W - pad - 8)
+  const Y = (h) => H - pad + 8 - ((h - lo) / (hi - lo)) * (H - pad - 8)
+  return (
+    <div className="motion-curve">
+      <h3 className="small">槓／啞鈴（手腕）在肩線上方幾公分（估計）</h3>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="每一下手腕高度曲線">
+        <line x1={pad} x2={W - 8} y1={Y(0)} y2={Y(0)} stroke="#999" strokeDasharray="4 3" />
+        <text x={2} y={Y(0) + 4} fontSize="10" fill="#666">肩線</text>
+        <text x={2} y={Y(hi) + 8} fontSize="10" fill="#666">{Math.round(hi)}</text>
+        {rs.map((r, i) => (
+          <polyline key={r.n} fill="none" strokeWidth="2" stroke={CURVE_COLORS[i % CURVE_COLORS.length]} points={r.curve.map(([t, h]) => `${X(t)},${Y(h)}`).join(' ')} />
+        ))}
+        <text x={W - 8} y={H - 4} fontSize="10" fill="#666" textAnchor="end">秒</text>
+      </svg>
+      <p className="muted small">{rs.map((r, i) => <span key={r.n} style={{ color: CURVE_COLORS[i % CURVE_COLORS.length] }}>● #{r.n} </span>)}</p>
+    </div>
   )
 }
 
