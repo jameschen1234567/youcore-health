@@ -8,6 +8,7 @@ import { HR_RANGE, REST_RANGE, heartLine, listRestingHr, validBpm } from '../../
 import { volumeLoad } from '../../lib/load'
 import SessionSets from '../../components/SessionSets'
 import SessionHeart from '../../components/SessionHeart'
+import MonthGroups from '../../components/MonthGroups'
 
 const RPE_OPTIONS = ['', 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
 // CR-10 量表（Foster et al., 2001）
@@ -66,14 +67,12 @@ export default function AdminTraining({ profileId }) {
 
       {sessions && sessions.length === 0 && !editing && <p className="muted">還沒有訓練紀錄</p>}
       {sessions && !editing && (
-        <ul className="session-list">
-          {[...sessions].reverse().map((s) => (
-            <SessionItem key={s.id} s={s} age={age} exercises={exercises} open={openId === s.id}
-              onToggle={() => setOpenId(openId === s.id ? null : s.id)}
-              onEdit={() => startEdit(s)}
-              onDelete={async () => { await adminDeleteSession(profileId, s.id); await reload() }} />
-          ))}
-        </ul>
+        <MonthGroups sessions={sessions} renderSession={(s) => (
+          <SessionItem key={s.id} s={s} age={age} exercises={exercises} open={openId === s.id}
+            onToggle={() => setOpenId(openId === s.id ? null : s.id)}
+            onEdit={() => startEdit(s)}
+            onDelete={async () => { await adminDeleteSession(profileId, s.id); await reload() }} />
+        )} />
       )}
     </section>
   )
@@ -89,15 +88,13 @@ function SessionItem({ s, age, exercises, open, onToggle, onEdit, onDelete }) {
   return (
     <li>
       <button className="session-head" onClick={onToggle} aria-expanded={open}>
-        <span><b>{s.session_date.replaceAll('-', '/')}</b>
-          <span className="muted small">{exIds.map((id) => names[id] ?? '動作').join('、') || '沒有動作'}｜{s.sets.length} 組</span>
-          <span className="muted small">{loadLine(s)}</span>
-          {s.avg_hr && <span className="muted small">{heartLine(s, age)}</span>}
-        </span>
+        <span><b>{s.session_date.replaceAll('-', '/')}</b></span>
         <span aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
         <div className="session-body">
+          <p className="muted small">{exIds.map((id) => names[id] ?? '動作').join('、') || '沒有動作'}｜{s.sets.length} 組<br />{loadLine(s)}
+            {s.avg_hr && <><br />{heartLine(s, age)}</>}</p>
           {s.note && <p className="muted small">備註：{s.note}</p>}
           <SessionHeart s={s} age={age} />
           <SessionSets groups={groupSets(s.sets)} exercises={exercises} age={age} restHr={s.rest_hr} />

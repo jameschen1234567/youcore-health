@@ -4,11 +4,12 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { fmtDay, getProfileInfo, listBodyComps, listExercises, listTrainingSessions } from '../lib/training'
 import { ageFrom } from '../lib/strength'
-import { heartLine, listRestingHr } from '../lib/heart'
+import { listRestingHr } from '../lib/heart'
 import BodyChartCard from '../components/BodyChartCard'
 import StrengthChartCard from '../components/StrengthChartCard'
 import RestingHrCard from '../components/RestingHrCard'
 import HealthSyncCard from '../components/HealthSyncCard'
+import MonthGroups from '../components/MonthGroups'
 import HomeworkCard from '../components/HomeworkCard'
 import SelfTrainingCard from '../components/SelfTrainingCard'
 import DietCard from '../components/DietCard'
@@ -80,33 +81,23 @@ export default function Training() {
         </section>
       )}
       {data && data.sessions.length > 0 && <StrengthChartCard sessions={data.sessions} exercises={data.exercises} body={data.body} info={data.info} age={data.age} />}
-      {data && data.sessions.length > 0 && <SessionList sessions={data.sessions} exercises={data.exercises} age={data.age} />}
+      {data && data.sessions.length > 0 && <SessionList sessions={data.sessions} />}
     </main>
   )
 }
 
-function SessionList({ sessions, exercises, age }) {
-  const names = Object.fromEntries(exercises.map((e) => [e.id, e.name]))
+function SessionList({ sessions }) {
   return (
     <>
       <h2 className="section-title">訓練紀錄</h2>
-      <ul className="client-list">
-        {[...sessions].reverse().map((s) => {
-          const exIds = [...new Set(s.sets.map((x) => x.exercise_id))]
-          return (
-            <li key={s.id}>
-              <Link to={`/training/${s.id}`}>
-                <span>
-                  <b>{fmtDay(s.session_date)}</b>
-                  <span className="muted small">{exIds.map((id) => names[id] ?? '動作').join('、') || '沒有動作'}｜{s.sets.length} 組</span>
-                  {s.avg_hr && <span className="muted small">{heartLine(s, age)}</span>}
-                </span>
-                <span aria-hidden="true">›</span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+      <MonthGroups sessions={sessions} renderSession={(s) => (
+        <li key={s.id}>
+          <Link className="month-link" to={`/training/${s.id}`}>
+            <b>{fmtDay(s.session_date)}</b>
+            <span aria-hidden="true">›</span>
+          </Link>
+        </li>
+      )} />
     </>
   )
 }
