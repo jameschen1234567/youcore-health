@@ -2,8 +2,8 @@
 import { useState } from 'react'
 import { REST_BACK_DAYS, REST_RANGE, deleteRestingHr, saveRestingHr } from '../lib/heart'
 import { addDays } from '../lib/homework'
-import { fmtDay, toDate, todayTaipei } from '../lib/training'
-import LineChart from './LineChart'
+import { fmtDay, todayTaipei } from '../lib/training'
+import RhrTrend from './RhrTrend'
 
 export default function RestingHrCard({ profileId, rows, onSaved }) {
   const today = todayTaipei()
@@ -12,7 +12,6 @@ export default function RestingHrCard({ profileId, rows, onSaved }) {
   const [v, setV] = useState(mine?.bpm ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const recent = rows.slice(-30)
   const avg7 = (() => {
     const last = rows.slice(-7)
     return last.length >= 3 ? Math.round(last.reduce((a, r) => a + r.bpm, 0) / last.length) : null
@@ -49,11 +48,7 @@ export default function RestingHrCard({ profileId, rows, onSaved }) {
           <button className="link-btn" onClick={() => setEditing(true)}>修改</button>
         </p>
       )}
-      {recent.length >= 2 && (
-        <LineChart auto unit=" bpm" label="安靜心跳趨勢圖"
-          series={[{ key: 'rhr', label: '安靜心跳', color: 'var(--brand)', points: recent.map((r) => ({ x: toDate(r.measured_on), y: r.bpm })) }]} />
-      )}
-      {recent.length >= 2 && <p className="muted small">最近 {recent.length} 筆（{fmtDay(recent[0].measured_on)} 起）。比平常高 5～10 下，常常是沒睡好、壓力大或還沒恢復，上課時跟教練說一聲。</p>}
+      <RhrTrend rows={rows} />
       <BackfillForm profileId={profileId} rows={rows} today={today} onSaved={onSaved} />
       <details className="toggle">
         <summary className="small">安靜心跳在哪裡看？</summary>

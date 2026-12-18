@@ -627,3 +627,8 @@ fieldset.plain { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 .month-sessions { margin: 0; padding: 0 10px 10px; }
 .month-sessions .session-head { min-height: 44px; padding: 10px 12px; }
 .month-link { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; min-height: 44px; color: var(--ink); text-decoration: none; }
+/* 安靜心跳週檢視（2026-12-18） */
+.rhr-trend { margin: 12px 0; }
+.rhr-trend p { margin: 8px 0; }
+.chart .sd-bar { stroke-width: 1.5; opacity: 0.55; }
+.chart .na-dot { fill: var(--surface); stroke: var(--ink-soft); stroke-width: 1.5; }

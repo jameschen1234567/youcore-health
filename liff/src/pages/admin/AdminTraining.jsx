@@ -9,6 +9,7 @@ import { volumeLoad } from '../../lib/load'
 import SessionSets from '../../components/SessionSets'
 import SessionHeart from '../../components/SessionHeart'
 import MonthGroups from '../../components/MonthGroups'
+import RhrTrend from '../../components/RhrTrend'
 
 const RPE_OPTIONS = ['', 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
 // CR-10 量表（Foster et al., 2001）
@@ -56,6 +57,13 @@ export default function AdminTraining({ profileId }) {
         客戶安靜心跳：{lastRhr ? `最近一次 ${lastRhr.bpm} bpm（${lastRhr.measured_on.replaceAll('-', '/')}），共 ${rhr.length} 筆` : '客戶還沒填過'}
         {age == null && '｜還沒有生日資料，無法推估強度區間'}
       </p>
+
+      {rhr.length >= 2 && !editing && (
+        <details className="toggle">
+          <summary className="small">安靜心跳趨勢（日／週）</summary>
+          <RhrTrend rows={rhr} />
+        </details>
+      )}
 
       {editing && (
         <SessionEditor value={editing} rhrOn={rhrOn} exercises={exercises} onChange={setEditing}

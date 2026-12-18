@@ -2,6 +2,7 @@
 // series 可加 dashed: true 畫虛線（例如目標線，不畫點）
 // auto=true 時依資料自動決定 Y 軸範圍（體重、1RM 等不從 0 開始的數值用）
 // refs: { band: [lo, hi|null], lines: [{ y, label }] } 畫正常範圍色帶與高低標虛線（Y 軸會一併涵蓋）
+// point 可加 sd（畫 ± 誤差線）、head／tip（自訂小框文字）；y 為 null 但有 tip 的點畫灰色空心點，也點得到
 // 手機點圖上任一處 → 選到最近的那一次紀錄，顯示直線＋小框（日期與各線數值）；再點同一次或點圖外收起
 import { useEffect, useRef, useState } from 'react'
 
@@ -17,7 +18,7 @@ export default function LineChart({ series, yMax: yMaxProp = 100, yMin: yMinProp
   const all = series.flatMap((s) => s.points)
   if (all.length === 0) return null
   const refYs = refs ? [...(refs.lines ?? []).map((l) => l.y), ...(refs.band ?? []).filter((v) => v != null)] : []
-  const [yMin, yMax] = auto ? autoRange([...all.map((p) => p.y).filter((y) => y != null), ...refYs]) : [yMinProp, yMaxProp]
+  const [yMin, yMax] = auto ? autoRange([...all.filter((p) => p.y != null).flatMap((p) => (p.sd ? [p.y - p.sd, p.y + p.sd] : [p.y])), ...refYs]) : [yMinProp, yMaxProp]
   const W = 320
   const H = height
   const pad = { l: 30, r: refs?.lines?.length ? 58 : 12, t: 12, b: 26 }
@@ -29,7 +30,7 @@ export default function LineChart({ series, yMax: yMaxProp = 100, yMin: yMinProp
   const ticks = [yMin, (yMin + yMax) / 2, yMax]
   const fmtY = (t) => `${Math.round(t * 10) / 10}`
   const fmt = (d) => `${d.getMonth() + 1}/${d.getDate()}`
-  const dates = [...new Set(series.filter((s) => !s.dashed).flatMap((s) => s.points.filter((p) => p.y != null).map((p) => +p.x)))].sort((a, b) => a - b)
+  const dates = [...new Set(series.filter((s) => !s.dashed).flatMap((s) => s.points.filter((p) => p.y != null || p.tip).map((p) => +p.x)))].sort((a, b) => a - b)
 
   const onTap = (e) => {
     if (dates.length === 0) return
@@ -43,10 +44,11 @@ export default function LineChart({ series, yMax: yMaxProp = 100, yMin: yMinProp
   const tip = (() => {
     if (sel == null || !dates.includes(sel)) return null
     const rows = series.filter((s) => !s.dashed).map((s) => {
-      const p = s.points.find((q) => +q.x === sel && q.y != null)
+      const p = s.points.find((q) => +q.x === sel && (q.y != null || q.tip))
+      if (p?.tip) return { key: s.key, color: p.y == null ? 'var(--ink-soft)' : s.color, text: p.tip, head: p.head }
       return p ? { key: s.key, color: s.color, text: series.length > 1 ? `${s.label} ${fmtV(p.y)}` : fmtV(p.y) } : null
     }).filter(Boolean)
-    const head = fmt(new Date(sel))
+    const head = rows.find((r) => r.head)?.head ?? fmt(new Date(sel))
     const len = (t) => [...t].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 11 : 6), 0)
     const w = Math.max(len(head), ...rows.map((r) => len(r.text) + 12)) + 14
     const h = 18 + rows.length * 14
@@ -87,6 +89,13 @@ export default function LineChart({ series, yMax: yMaxProp = 100, yMin: yMinProp
                   strokeDasharray={s.dashed ? '6 5' : undefined}
                   points={pts.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />
               )}
+              {pts.filter((p) => p.sd).map((p) => (
+                <path key={`sd${+p.x}`} className="sd-bar" stroke={s.color} fill="none"
+                  d={`M${sx(p.x)} ${sy(p.y - p.sd)}V${sy(p.y + p.sd)}M${sx(p.x) - 4} ${sy(p.y - p.sd)}h8M${sx(p.x) - 4} ${sy(p.y + p.sd)}h8`} />
+              ))}
+              {s.points.filter((p) => p.y == null && p.tip).map((p) => (
+                <circle key={`na${+p.x}`} cx={sx(p.x)} cy={H - pad.b} r={+p.x === sel ? 5 : 3} className="na-dot" />
+              ))}
               {!s.dashed && pts.map((p, i) => (
                 <circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={+p.x === sel ? 6 : 4} fill={s.color} stroke="var(--surface)" strokeWidth="1.5" />
               ))}
