@@ -1,10 +1,11 @@
 // 熱量消耗與每日收支。規則見 supabase/migrations/0036_energy.sql
 // 基礎代謝：Mifflin-St Jeor（1990, AJCN）男 10W + 6.25H − 5A + 5；女 10W + 6.25H − 5A − 161
 // 運動：kcal = MET × 體重 kg × 時數；MET 取自 2024 Adult Compendium of Physical Activities（pacompendium.com）
-// 「RPE ≥ 7 改用高強度值」與「上課各組平均 RPE ≥ 8 算高強度」為宥芯自訂規則，不是 Compendium 的規定。
+// 「RPE ≥ 7 改用高強度值」與「上課正式組（RPE ≥ 7，熱身組不算）平均 RPE ≥ 8 算高強度」為宥芯自訂規則，不是 Compendium 的規定。
 import { DEMO } from '../config'
 import { supabase } from './supabase'
 import { demoGet, demoList, demoSet } from './api'
+import { MIN_RPE } from './strength'
 
 const unwrap = ({ data, error }) => { if (error) throw error; return data }
 export const todayTaipei = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date())
@@ -45,10 +46,10 @@ export function selfWorkoutKcal(w, kg) {
   return { kcal: metKcal(pick.met, kg, w.duration_min), ...pick }
 }
 
-/** 教練課推估：沒填上課分鐘的不算 */
+/** 教練課推估：沒填上課分鐘的不算；RPE 低於 MIN_RPE 的熱身組不列入平均（跟 1RM 推估同一條規則） */
 export function coachSessionKcal(s, kg) {
   if (!s.duration_min || !(Number(kg) > 0)) return null
-  const rpes = (s.sets ?? []).map((x) => x.rpe).filter((r) => r != null).map(Number)
+  const rpes = (s.sets ?? []).map((x) => x.rpe).filter((r) => r != null).map(Number).filter((r) => r >= MIN_RPE)
   const avg = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null
   const pick = COACH_METS[avg != null && avg >= COACH_HIGH_RPE ? 1 : 0]
   return { kcal: metKcal(pick.met, kg, s.duration_min), ...pick }

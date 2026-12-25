@@ -68,7 +68,7 @@ export default function EnergyCard({ profile, body, sessions, info, age, readOnl
               {cur.workouts.map((x, i) => (
                 <li key={i}>{x.name} {x.min ?? '—'} 分：{x.kcal != null ? `約 ${x.kcal} 大卡（MET ${x.met}，Compendium ${x.code} ${x.label}）` : x.min ? '這類運動不估算' : '沒有上課分鐘，不估算'}</li>
               ))}
-              <li>運動熱量＝MET × 體重 × 時數（2024 Adult Compendium of Physical Activities）。RPE 7 以上用高強度值是宥芯自訂規則。所有數字都是估計值。</li>
+              <li>運動熱量＝MET × 體重 × 時數（2024 Adult Compendium of Physical Activities）。自主訓練 RPE 7 以上、教練課正式組平均 RPE 8 以上（不算 RPE 低於 7 的熱身組）用高強度值，是宥芯自訂規則。所有數字都是估計值。</li>
             </ul>
           )}
           <BalanceBars series={series} />

@@ -30,6 +30,13 @@ describe('MET 運動消耗', () => {
     expect(coachSessionKcal({ ...s, sets: [] }, 80)).toMatchObject({ code: '02054' })
     expect(coachSessionKcal({ duration_min: null, sets: [] }, 80)).toBeNull()
   })
+  it('教練課：RPE 低於 7 的熱身組不列入平均', () => {
+    const c = (...r) => coachSessionKcal({ duration_min: 60, sets: r.map((rpe) => ({ rpe })) }, 80).code
+    expect(c(5, 5, 8.5, 8.5, 8.5)).toBe('02050')
+    expect(c(6.5, 8)).toBe('02050')
+    expect(c(5, 7, 8)).toBe('02054') // 7 要算進去，平均 7.5
+    expect(c(5, 6)).toBe('02054') // 整堂都是熱身強度
+  })
 })
 
 describe('每日收支', () => {
