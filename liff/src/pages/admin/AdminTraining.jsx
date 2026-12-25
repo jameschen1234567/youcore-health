@@ -5,13 +5,14 @@ import {
 } from '../../lib/training'
 import { ageFrom, estimate1RM } from '../../lib/strength'
 import { HR_RANGE, REST_RANGE, heartLine, listRestingHr, validBpm } from '../../lib/heart'
+import { SET_RPE } from '../../lib/selfTraining'
 import { volumeLoad } from '../../lib/load'
 import SessionSets from '../../components/SessionSets'
 import SessionHeart from '../../components/SessionHeart'
 import MonthGroups from '../../components/MonthGroups'
 import RhrTrend from '../../components/RhrTrend'
 
-const RPE_OPTIONS = ['', 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
+const RPE_OPTIONS = ['', ...SET_RPE]
 // CR-10 量表（Foster et al., 2001）
 const SESSION_RPE = [[0, '休息'], [1, '非常非常輕鬆'], [2, '輕鬆'], [3, '中等'], [4, '有點吃力'], [5, '吃力'], [6, ''], [7, '非常吃力'], [8, ''], [9, ''], [10, '最大']]
 const CATEGORY_LABELS = { lower: '下肢', hinge: '髖主導', push: '推', pull: '拉', other: '自訂' }
@@ -224,7 +225,7 @@ function SessionEditor({ value, rhrOn, exercises, onChange, onExerciseAdded, onC
       ))}
 
       <button className="btn ghost block" onClick={() => upd((bs) => [...bs, newBlock()])}>＋ 加動作</button>
-      <p className="muted small">RPE 6～10：10 = 做到力竭、9 = 還能再做 1 下、8 = 還能 2 下；沒填 RPE 或 RPE 低於 7 視為熱身組，不推估 1RM（離力竭太遠，估不準）；同一動作取最高的推估值。心率填該組做完當下的心跳（選填）。推估欄為該組推估 1RM（kg）。</p>
+      <p className="muted small">RPE 5～10：10 = 做到力竭、9 = 還能再做 1 下、8 = 還能 2 下；沒填 RPE 或 RPE 低於 7 視為熱身組，不推估 1RM（離力竭太遠，估不準）；同一動作取最高的推估值。心率填該組做完當下的心跳（選填）。推估欄為該組推估 1RM（kg）。</p>
       {err && <p className="error small">{err}</p>}
       <div className="row">
         <button className="btn ghost" onClick={onCancel} disabled={busy}>取消</button>

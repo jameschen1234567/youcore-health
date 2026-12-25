@@ -18,7 +18,7 @@ export const RPE_HINT = {
   7: '很喘、很吃力', 8: '非常吃力', 9: '接近極限', 10: '極限',
 }
 export const MAX_BACK_DAYS = 30
-/** 重訓每組 RPE（選填），資料庫 0053 同步限制 */
+/** 重訓每組 RPE（選填），自主訓練和教練課共用；資料庫 0053、0054 同步限制 */
 export const SET_RPE = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
 const HR_TEXT = `${HR_RANGE[0]}～${HR_RANGE[1]} 的整數`
 const numOrNull = (v) => (v === '' || v == null ? null : Number(v))

@@ -88,6 +88,9 @@ describe('六角槓硬舉實例（2026-12-04）：輕鬆的低次數組不能蓋
     { weight_kg: 20, reps: 10, rpe: null }, { weight_kg: 60, reps: 5, rpe: null }, { weight_kg: 70, reps: 3, rpe: 6 },
     { weight_kg: 80, reps: 2, rpe: 6.5 }, { weight_kg: 85, reps: 10, rpe: 8 }, { weight_kg: 85, reps: 10, rpe: 9 },
   ]
+  it('RPE 5 的組不推估', () => {
+    expect(estimate1RM({ weight_kg: 80, reps: 5, rpe: 5 })).toBeNull()
+  })
   it('RPE 6～6.5 的組不推估', () => {
     expect(estimate1RM(sets[2])).toBeNull()
     expect(estimate1RM(sets[3])).toBeNull()
