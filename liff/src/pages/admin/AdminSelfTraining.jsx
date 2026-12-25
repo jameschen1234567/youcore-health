@@ -1,7 +1,8 @@
 // 後台客戶頁：客人自主訓練（唯讀）＋目標體重
 import { useEffect, useState } from 'react'
-import { KINDS, getTarget, listSelfWorkouts, sessionLoad, weeklySummary } from '../../lib/selfTraining'
+import { KINDS, getTarget, hrText, listSelfWorkouts, sessionLoad, weeklySummary } from '../../lib/selfTraining'
 import { listExercises } from '../../lib/training'
+import SelfSets from '../../components/SelfSets'
 import WeeklyBars from '../../components/WeeklyBars'
 
 const fmt = (d) => d.replaceAll('-', '/')
@@ -37,11 +38,11 @@ export default function AdminSelfTraining({ profileId }) {
           <ul className="history self-list">
             {shown.map((w) => (
               <li key={w.id}>
-                <span>
-                  <b>{fmt(w.done_on)} {KINDS[w.kind]}</b> {w.duration_min} 分｜RPE {w.rpe}｜量 {sessionLoad(w)}
-                  {w.sets?.length > 0 && <><br /><span className="muted small">{w.sets.map((s) => `${names[s.exercise_id] ?? '動作'} ${Number(s.weight_kg)}×${s.reps}`).join('、')}</span></>}
-                  {w.note && <><br /><span className="muted small">{w.note}</span></>}
-                </span>
+                <div>
+                  <b>{fmt(w.done_on)} {KINDS[w.kind]}</b> {w.duration_min} 分｜RPE {w.rpe}｜量 {sessionLoad(w)}{hrText(w)}
+                  <SelfSets sets={w.sets} names={names} />
+                  {w.note && <div className="muted small">{w.note}</div>}
+                </div>
               </li>
             ))}
           </ul>

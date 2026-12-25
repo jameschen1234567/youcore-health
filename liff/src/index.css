@@ -518,6 +518,10 @@ fieldset.plain { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 
 /* 自主訓練（0034） */
 .self-list li { align-items: flex-start; gap: 8px; }
+.self-list li > div { flex: 1; min-width: 0; }
+.self-list li > button { flex: none; }
+.self-sets summary { color: var(--muted, #6b6b6b); cursor: pointer; padding: 6px 0; }
+.self-sets > div { margin: 6px 0 10px; }
 
 /* 飲食紀錄（0035） */
 .day-pick { width: auto; max-width: 160px; }

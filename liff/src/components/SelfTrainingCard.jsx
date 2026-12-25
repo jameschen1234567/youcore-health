@@ -1,16 +1,20 @@
 // 客戶端：自主訓練（會員限定）— 記一筆（類型／時間／RPE，重訓可加組數）、本週統計、近 8 週訓練量
 import { useCallback, useEffect, useState } from 'react'
 import {
-  KINDS, MAX_BACK_DAYS, RPE_HINT, deleteSelfWorkout, listSelfWorkouts, saveSelfWorkout, sessionLoad, todayTaipei,
+  KINDS, MAX_BACK_DAYS, RPE_HINT, SET_RPE, deleteSelfWorkout, listSelfWorkouts, hrText, saveSelfWorkout, sessionLoad, todayTaipei,
   validateWorkout, weeklySummary,
 } from '../lib/selfTraining'
 import { listExercises, selfAddExercise } from '../lib/training'
 import { isMember } from '../lib/homework'
+import { HR_RANGE } from '../lib/heart'
+import SelfSets from './SelfSets'
 import WeeklyBars from './WeeklyBars'
 
 const fmt = (d) => d.slice(5).replace('-', '/')
-const newSet = (from) => ({ weight_kg: from?.weight_kg ?? '', reps: from?.reps ?? '' })
-const blank = () => ({ done_on: todayTaipei(), kind: 'run', duration_min: '', rpe: '', note: '', blocks: [] })
+// 加一組只帶重量和次數；RPE、心跳要自己填，避免留下沒量過的數字
+const newSet = (from) => ({ weight_kg: from?.weight_kg ?? '', reps: from?.reps ?? '', rpe: '', hr: '' })
+const hasExtra = (b) => b.sets.some((s) => s.rpe !== '' || s.hr !== '')
+const blank = () => ({ done_on: todayTaipei(), kind: 'run', duration_min: '', rpe: '', avg_hr: '', max_hr: '', note: '', blocks: [] })
 
 export default function SelfTrainingCard({ profile }) {
   const member = isMember(profile)
@@ -36,9 +40,10 @@ export default function SelfTrainingCard({ profile }) {
     for (const s of w.sets ?? []) {
       let b = blocks.at(-1)
       if (!b || b.exercise_id !== s.exercise_id) { b = { exercise_id: s.exercise_id, sets: [] }; blocks.push(b) }
-      b.sets.push(newSet(s))
+      b.sets.push({ ...newSet(s), rpe: s.rpe != null ? Number(s.rpe) : '', hr: s.hr ?? '' })
     }
-    setEditing({ id: w.id, done_on: w.done_on, kind: w.kind, duration_min: String(w.duration_min), rpe: String(w.rpe), note: w.note ?? '', blocks })
+    for (const b of blocks) b.extra = hasExtra(b)
+    setEditing({ id: w.id, done_on: w.done_on, kind: w.kind, duration_min: String(w.duration_min), rpe: String(w.rpe), avg_hr: w.avg_hr ?? '', max_hr: w.max_hr ?? '', note: w.note ?? '', blocks })
   }
 
   return (
@@ -67,11 +72,11 @@ export default function SelfTrainingCard({ profile }) {
         <ul className="history self-list">
           {shown.map((w) => (
             <li key={w.id}>
-              <span>
-                <b>{fmt(w.done_on)} {KINDS[w.kind]}</b> {w.duration_min} 分｜RPE {w.rpe}｜量 {sessionLoad(w)}
-                {w.sets?.length > 0 && <><br /><span className="muted small">{[...new Set(w.sets.map((s) => names[s.exercise_id] ?? '動作'))].join('、')}｜{w.sets.length} 組</span></>}
-                {w.note && <><br /><span className="muted small">{w.note}</span></>}
-              </span>
+              <div>
+                <b>{fmt(w.done_on)} {KINDS[w.kind]}</b> {w.duration_min} 分｜RPE {w.rpe}｜量 {sessionLoad(w)}{hrText(w)}
+                <SelfSets sets={w.sets} names={names} />
+                {w.note && <div className="muted small">{w.note}</div>}
+              </div>
               {!editing && <button className="link-btn small" onClick={() => startEdit(w)}>修改</button>}
             </li>
           ))}
@@ -116,6 +121,12 @@ function WorkoutEditor({ value: v, onChange, exercises, profileId, onCancel, onS
             {Object.entries(RPE_HINT).map(([k, l]) => <option key={k} value={k}>{k}｜{l}</option>)}
           </select>
         </label>
+        {v.kind !== 'strength' && (
+          <>
+            <label className="small">平均心跳（選填）<input className="search" type="number" inputMode="numeric" min={HR_RANGE[0]} max={HR_RANGE[1]} value={v.avg_hr} onChange={set('avg_hr')} placeholder="bpm" /></label>
+            <label className="small">最高心跳（選填）<input className="search" type="number" inputMode="numeric" min={HR_RANGE[0]} max={HR_RANGE[1]} value={v.max_hr} onChange={set('max_hr')} placeholder="bpm" /></label>
+          </>
+        )}
       </div>
       {v.kind === 'strength' && (
         <div>
@@ -127,7 +138,7 @@ function WorkoutEditor({ value: v, onChange, exercises, profileId, onCancel, onS
                 <button className="link-btn danger-text" onClick={() => onChange({ ...v, blocks: v.blocks.filter((_, j) => j !== i) })}>移除</button>
               </div>
               <table className="sets-table edit">
-                <thead><tr><th>組</th><th>重量 kg</th><th>次數</th><th></th></tr></thead>
+                <thead><tr><th>組</th><th>重量 kg</th><th>次數</th>{b.extra && <><th>RPE</th><th>心跳</th></>}<th></th></tr></thead>
                 <tbody>
                   {b.sets.map((s, si) => {
                     const f = (k) => (e) => updBlock(i, (x) => ({ ...x, sets: x.sets.map((y, j) => (j === si ? { ...y, [k]: e.target.value } : y)) }))
@@ -136,6 +147,17 @@ function WorkoutEditor({ value: v, onChange, exercises, profileId, onCancel, onS
                         <td>{si + 1}</td>
                         <td><input aria-label={`第 ${si + 1} 組重量`} type="number" inputMode="decimal" step="0.5" min="0" value={s.weight_kg} onChange={f('weight_kg')} /></td>
                         <td><input aria-label={`第 ${si + 1} 組次數`} type="number" inputMode="numeric" min="1" max="100" value={s.reps} onChange={f('reps')} /></td>
+                        {b.extra && (
+                          <>
+                            <td>
+                              <select aria-label={`第 ${si + 1} 組 RPE（選填）`} value={s.rpe} onChange={f('rpe')}>
+                                <option value="">—</option>
+                                {SET_RPE.map((r) => <option key={r} value={r}>{r}</option>)}
+                              </select>
+                            </td>
+                            <td><input aria-label={`第 ${si + 1} 組心跳（選填）`} type="number" inputMode="numeric" min={HR_RANGE[0]} max={HR_RANGE[1]} value={s.hr} onChange={f('hr')} placeholder="bpm" /></td>
+                          </>
+                        )}
                         <td>{b.sets.length > 1 && <button className="link-btn danger-text" aria-label={`刪除第 ${si + 1} 組`} onClick={() => updBlock(i, (x) => ({ ...x, sets: x.sets.filter((_, j) => j !== si) }))}>✕</button>}</td>
                       </tr>
                     )
@@ -143,9 +165,15 @@ function WorkoutEditor({ value: v, onChange, exercises, profileId, onCancel, onS
                 </tbody>
               </table>
               <button className="link-btn" onClick={() => updBlock(i, (x) => ({ ...x, sets: [...x.sets, newSet(x.sets.at(-1))] }))}>＋ 加一組</button>
+              {!hasExtra(b) && (
+                <button className="link-btn" onClick={() => updBlock(i, (x) => ({ ...x, extra: !x.extra }))}>
+                  {b.extra ? '收起 RPE／心跳' : '＋ 填每組 RPE／心跳（選填）'}
+                </button>
+              )}
+              {b.extra && <p className="muted small">RPE：10＝做不動了、9＝還能做 1 下、8＝還能做 2 下、7＝還能做 3 下，更輕鬆選 5～6。心跳填做完這組當下的數字。都可以留空。</p>}
             </div>
           ))}
-          <button className="btn ghost block" onClick={() => onChange({ ...v, blocks: [...v.blocks, { exercise_id: '', sets: [newSet()] }] })}>＋ 加動作（選填）</button>
+          <button className="btn ghost block" onClick={() => onChange({ ...v, blocks: [...v.blocks, { exercise_id: '', sets: [newSet()], extra: v.blocks.at(-1)?.extra ?? false }] })}>＋ 加動作（選填）</button>
           <p className="muted small">自己記的組數不會算進教練的最大肌力推估。</p>
         </div>
       )}

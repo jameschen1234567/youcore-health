@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sessionLoad, validateWorkout, weekStart, weeklySummary, weightProgress } from './selfTraining'
+import { hrText, sessionLoad, validateWorkout, weekStart, weeklySummary, weightProgress } from './selfTraining'
 
 describe('session-RPE 訓練量', () => {
   it('時間 × RPE', () => expect(sessionLoad({ duration_min: 45, rpe: 7 })).toBe(315))
@@ -35,6 +35,39 @@ describe('驗證', () => {
     const s = { ...ok, kind: 'strength' }
     expect(validateWorkout({ ...s, sets: [{ exercise_id: 'a', weight_kg: '40', reps: '' }] }, '2026-11-28')).toMatch('沒填完整')
     expect(validateWorkout({ ...s, sets: [{ exercise_id: 'a', weight_kg: '40', reps: '8' }] }, '2026-11-28')).toBeNull()
+  })
+})
+
+describe('選填的 RPE／心跳', () => {
+  const day = '2026-11-28'
+  const st = (s) => validateWorkout({ done_on: day, kind: 'strength', duration_min: '30', rpe: '6', sets: [{ exercise_id: 'a', weight_kg: '40', reps: '8', rpe: '', hr: '', ...s }] }, day)
+  const run = (s) => validateWorkout({ done_on: day, kind: 'run', duration_min: '30', rpe: '6', avg_hr: '', max_hr: '', ...s }, day)
+  it('每組都留空、只填一欄都可以', () => {
+    expect(st({})).toBeNull()
+    expect(st({ rpe: '5' })).toBeNull()
+    expect(st({ hr: '150' })).toBeNull()
+  })
+  it('範圍', () => {
+    expect(st({ rpe: '4.5' })).toMatch('RPE')
+    expect(st({ rpe: '7.3' })).toMatch('RPE')
+    expect(st({ hr: '39' })).toMatch('心跳')
+    expect(st({ hr: '231' })).toMatch('心跳')
+  })
+  it('只填 RPE、沒填重量次數或動作要提醒，不能默默丟掉', () => {
+    expect(st({ weight_kg: '', reps: '', rpe: '8' })).toMatch('重量和次數')
+    expect(st({ exercise_id: '', rpe: '8' })).toMatch('動作名稱')
+  })
+  it('其他類型的整次心跳', () => {
+    expect(run({})).toBeNull()
+    expect(run({ avg_hr: '142' })).toBeNull()
+    expect(run({ avg_hr: '142', max_hr: '165' })).toBeNull()
+    expect(run({ avg_hr: '165', max_hr: '142' })).toMatch('最高')
+    expect(run({ avg_hr: '20' })).toMatch('心跳')
+  })
+  it('列表文字', () => {
+    expect(hrText({ avg_hr: 142, max_hr: 165 })).toBe('｜心跳平均 142、最高 165 bpm')
+    expect(hrText({ avg_hr: null, max_hr: 165 })).toBe('｜心跳最高 165 bpm')
+    expect(hrText({})).toBe('')
   })
 })
 

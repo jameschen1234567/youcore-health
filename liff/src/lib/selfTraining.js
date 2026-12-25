@@ -4,6 +4,7 @@ import { DEMO } from '../config'
 import { supabase } from './supabase'
 import { demoGet, demoList, demoSet } from './api'
 import { numberSets } from './training'
+import { HR_RANGE, validBpm } from './heart'
 
 const unwrap = ({ data, error }) => { if (error) throw error; return data }
 export const todayTaipei = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date())
@@ -17,10 +18,20 @@ export const RPE_HINT = {
   7: '很喘、很吃力', 8: '非常吃力', 9: '接近極限', 10: '極限',
 }
 export const MAX_BACK_DAYS = 30
+/** 重訓每組 RPE（選填），資料庫 0053 同步限制 */
+export const SET_RPE = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
+const HR_TEXT = `${HR_RANGE[0]}～${HR_RANGE[1]} 的整數`
+const numOrNull = (v) => (v === '' || v == null ? null : Number(v))
 
 // ── 純函式 ──────────────────────────────────────────────────────────────────
 
 export const sessionLoad = (w) => Number(w.duration_min) * Number(w.rpe)
+
+/** 列表用的整次心跳：「｜平均 142、最高 165 bpm」，沒填就空字串 */
+export function hrText(w) {
+  const parts = [w.avg_hr && `平均 ${w.avg_hr}`, w.max_hr && `最高 ${w.max_hr}`].filter(Boolean)
+  return parts.length ? `｜心跳${parts.join('、')} bpm` : ''
+}
 
 /** 該日期所在週的週一（YYYY-MM-DD） */
 export function weekStart(d) {
@@ -59,6 +70,16 @@ export function validateWorkout(v, today = todayTaipei()) {
     const bad = (v.sets ?? []).find((s) => s.exercise_id && (s.weight_kg !== '' || s.reps !== '') &&
       (s.weight_kg === '' || s.reps === '' || Number(s.weight_kg) < 0 || !(Number(s.reps) >= 1 && Number(s.reps) <= 100)))
     if (bad) return '有一組的重量或次數沒填完整（次數 1～100）'
+    // 只填 RPE／心跳、沒填重量次數的組會存不進去，先提醒
+    const filled = (v.sets ?? []).filter((s) => numOrNull(s.rpe) != null || numOrNull(s.hr) != null)
+    if (filled.some((s) => !s.exercise_id)) return '有填 RPE 或心跳的動作還沒選動作名稱'
+    if (filled.some((s) => s.weight_kg === '' || s.reps === '')) return '有填 RPE 或心跳的組，重量和次數也要填（徒手填 0 kg）'
+    if (filled.some((s) => numOrNull(s.rpe) != null && !SET_RPE.includes(Number(s.rpe)))) return '每組 RPE 請選 5～10'
+    if (filled.some((s) => !validBpm(s.hr, HR_RANGE))) return `每組心跳請填 ${HR_TEXT}`
+  } else {
+    if (!validBpm(v.avg_hr, HR_RANGE) || !validBpm(v.max_hr, HR_RANGE)) return `心跳請填 ${HR_TEXT}`
+    const [avg, max] = [numOrNull(v.avg_hr), numOrNull(v.max_hr)]
+    if (avg != null && max != null && max < avg) return '最高心跳不能低於平均心跳'
   }
   return null
 }
@@ -79,7 +100,7 @@ export function weightProgress(bodyRows, target) {
 
 // ── 自主訓練 ────────────────────────────────────────────────────────────────
 
-const FIELDS = 'id, profile_id, done_on, kind, duration_min, rpe, note, created_at, sets:self_workout_sets(id, exercise_id, set_no, position, weight_kg, reps)'
+const FIELDS = 'id, profile_id, done_on, kind, duration_min, rpe, avg_hr, max_hr, note, created_at, sets:self_workout_sets(id, exercise_id, set_no, position, weight_kg, reps, rpe, hr)'
 
 /** 舊的在前 */
 export async function listSelfWorkouts(profileId) {
@@ -90,12 +111,13 @@ export async function listSelfWorkouts(profileId) {
 }
 
 export async function saveSelfWorkout(profileId, v) {
+  const strength = v.kind === 'strength'
   const row = {
     done_on: v.done_on, kind: v.kind, duration_min: Number(v.duration_min), rpe: Number(v.rpe), note: v.note?.trim() || null,
+    // 重訓記每組心跳，不記整次的
+    avg_hr: strength ? null : numOrNull(v.avg_hr), max_hr: strength ? null : numOrNull(v.max_hr),
   }
-  const sets = v.kind === 'strength'
-    ? numberSets(v.sets ?? []).map(({ exercise_id, set_no, position, weight_kg, reps }) => ({ exercise_id, set_no, position, weight_kg, reps }))
-    : []
+  const sets = strength ? numberSets(v.sets ?? []) : []
   if (DEMO) {
     const list = demoList(`self:${profileId}`)
     const id = v.id ?? crypto.randomUUID()
