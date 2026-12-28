@@ -88,6 +88,17 @@ export function pageToItem(page: Any): ContentItem | null {
   };
 }
 
+/** 只填日期、沒填時間時，當天幾點上架（台灣時間） */
+export const PUBLISH_TIME = "08:00:00+08:00";
+
+/** 發布時間到了沒：沒填日期＝到了；只填日期＝當天 8:00（台灣時間）；有填時間＝照該時間 */
+export function isDue(page: Any, now: Date): boolean {
+  const start: string | undefined = page.properties?.["發布日期"]?.date?.start;
+  if (!start) return true;
+  const at = Date.parse(start.length === 10 ? `${start}T${PUBLISH_TIME}` : start);
+  return Number.isNaN(at) || at <= now.getTime();
+}
+
 /** Notion block（含已抓好的 children 陣列）→ App block；不支援的類型回傳 null */
 export function simplifyBlock(b: Any, children?: Block[]): Block | null {
   const v = b[b.type] ?? {};

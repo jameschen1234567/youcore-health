@@ -1,4 +1,4 @@
-// notion-sync：把 Notion「發布」狀態的內容同步到 content_items
+// notion-sync：把 Notion「發布」狀態、且已到發布日期的內容同步到 content_items
 // 觸發：pg_cron 每小時（帶 x-cron-secret）或管理員在後台按「立即同步」（帶登入 token）
 //
 // 環境變數：
@@ -8,7 +8,7 @@
 //   SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY（平台自動提供）
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
-import { Block, CHILD_TYPES, imageExt, pageToItem, simplifyBlock, videoExt } from "./mapping.ts";
+import { Block, CHILD_TYPES, imageExt, isDue, pageToItem, simplifyBlock, videoExt } from "./mapping.ts";
 
 const NOTION = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
@@ -158,10 +158,17 @@ Deno.serve(async (req) => {
     const editedAt = new Map((existing ?? []).map((r) => [r.notion_page_id, r.notion_edited_at]));
 
     const keep = new Set<string>();
+    const now = new Date();
     let synced = 0;
+    let scheduled = 0;
     for (const page of pages) {
       const item = pageToItem(page);
       if (!item) continue;
+      // 還沒到發布時間的新內容先不上架，之後每小時的同步會再檢查；已上架的不受影響（要下架請把狀態改回草稿）
+      if (!editedAt.has(item.notion_page_id) && !isDue(page, now)) {
+        scheduled++;
+        continue;
+      }
       keep.add(item.notion_page_id);
 
       // 沒改過的頁面跳過，避免每小時重抓內容和圖片
@@ -197,7 +204,7 @@ Deno.serve(async (req) => {
     }
 
     await finish({ ok: true, items_synced: synced });
-    return json({ ok: true, published: keep.size, updated: synced, removed: removed.length });
+    return json({ ok: true, published: keep.size, updated: synced, removed: removed.length, scheduled });
   } catch (e) {
     // 失敗時保留上一版快取，只記錄錯誤
     await finish({ ok: false, error: String(e).slice(0, 2000) });

@@ -1,6 +1,6 @@
 // 以 liff 的 vitest 執行：cd liff && npm test
 import { describe, it, expect } from "vitest";
-import { imageExt, pageToItem, simplifyBlock, simplifyRichText, videoExt } from "./mapping";
+import { imageExt, isDue, pageToItem, simplifyBlock, simplifyRichText, videoExt } from "./mapping";
 
 const rt = (plain_text: string, annotations = {}, href: string | null = null) => ({ plain_text, annotations, href });
 
@@ -58,6 +58,30 @@ describe("pageToItem", () => {
     expect(hosted.cover).toEqual({ url: "https://s3/x.png?sig", notionHosted: true });
     const ext = pageToItem(page({}, { cover: { type: "external", external: { url: "https://img/y.jpg" } } }))!;
     expect(ext.cover).toEqual({ url: "https://img/y.jpg", notionHosted: false });
+  });
+});
+
+describe("isDue", () => {
+  const due = (start: string | null, now: string) =>
+    isDue(page({ "發布日期": { date: start ? { start } : null } }), new Date(now));
+
+  it("date only: waits until 08:00 Taipei on that day", () => {
+    expect(due("2026-12-29", "2026-12-28T15:05:00+08:00")).toBe(false);
+    expect(due("2026-12-29", "2026-12-29T00:05:00+08:00")).toBe(false);
+    expect(due("2026-12-29", "2026-12-29T07:59:59+08:00")).toBe(false);
+    expect(due("2026-12-29", "2026-12-29T08:00:00+08:00")).toBe(true);
+    expect(due("2026-12-29", "2026-12-29T00:05:00Z")).toBe(true); // 台灣 8:05
+    expect(due("2026-12-01", "2026-12-28T15:05:00+08:00")).toBe(true);
+  });
+
+  it("date with time: uses that time", () => {
+    expect(due("2026-12-29T12:00:00.000+08:00", "2026-12-29T11:05:00+08:00")).toBe(false);
+    expect(due("2026-12-29T12:00:00.000+08:00", "2026-12-29T12:05:00+08:00")).toBe(true);
+  });
+
+  it("no date: due immediately", () => {
+    expect(due(null, "2026-12-28T15:05:00+08:00")).toBe(true);
+    expect(isDue(page({ "發布日期": undefined }), new Date())).toBe(true);
   });
 });
 
