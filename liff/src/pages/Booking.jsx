@@ -9,6 +9,8 @@ import {
 } from '../lib/booking'
 import { MessageButton } from '../components/MessageButton'
 import TrialRequest from './TrialRequest'
+import BookingClosed from '../components/BookingClosed'
+import { BOOKING_OPEN } from '../config'
 
 export default function Booking() {
   const { profile } = useAuth()
@@ -41,6 +43,9 @@ export default function Booking() {
   }, [profile.id, profile.role, rescheduleId, loadBusy, dates])
 
   if (!data) return <main className="page"><h1>預約</h1>{err ? <p className="error">{err}</p> : <p className="muted">載入中…</p>}</main>
+
+  // 線上預約未開放：已開通的客人不能自己選時段，新客人仍可往下填體驗申請
+  if (!BOOKING_OPEN && data.access && profile.role !== 'admin') return <BookingClosed />
 
   const target = rescheduleId ? data.mine.find((b) => b.id === rescheduleId) : null
   if (rescheduleId && (!target || !data.access || !canClientChange(target))) {

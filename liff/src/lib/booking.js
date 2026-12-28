@@ -141,6 +141,8 @@ export function bookingErrorText(err) {
 /** 傳 LINE 訊息給官方帳號（預填文字） */
 export const lineMessageUrl = (text) =>
   LINE_OA_ID ? `https://line.me/R/oaMessage/${encodeURIComponent(LINE_OA_ID)}/?${encodeURIComponent(text)}` : null
+/** 加宥芯官方帳號好友 */
+export const ADD_FRIEND_URL = LINE_OA_ID ? `https://line.me/R/ti/p/${encodeURIComponent(LINE_OA_ID)}` : null
 
 // ── 資料存取 ────────────────────────────────────────────────────────────────
 

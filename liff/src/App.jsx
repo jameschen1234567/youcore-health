@@ -45,8 +45,8 @@ import AdminLive from './pages/admin/AdminLive'
 import AdminLiveHost from './pages/admin/AdminLiveHost'
 import AdminVbt from './pages/admin/AdminVbt'
 import TabBar from './components/TabBar'
-import { BOOKING_OPEN } from './config'
-import { MessageButton } from './components/MessageButton'
+import { BOOKING_OPEN, TRIAL_OPEN } from './config'
+import BookingClosed from './components/BookingClosed'
 
 // 需要身份的頁面：第一次進來才開始 LINE 登入 → 同意書 → 基本資料
 function Gate() {
@@ -94,7 +94,7 @@ function Gate() {
           <Route path="/me/privacy" element={<MePrivacy />} />
           <Route path="/points" element={<Points />} />
           <Route path="/media" element={<MediaList />} />
-          <Route path="/booking" element={<BookingGate><Booking /></BookingGate>} />
+          <Route path="/booking" element={<BookingGate trial><Booking /></BookingGate>} />
           <Route path="/booking/mine" element={<BookingGate><MyBookings /></BookingGate>} />
           <Route path="/admin/bookings" element={<AdminOnly><AdminBookings /></AdminOnly>} />
           <Route path="/live" element={<Live />} />
@@ -117,19 +117,11 @@ function Gate() {
   )
 }
 
-// 線上預約還沒對客人開放時，客人改傳 LINE 預約
-function BookingGate({ children }) {
+// 線上預約還沒對客人開放時，客人改傳 LINE 預約；/booking（trial）只放行體驗申請表，由 Booking 內部分流
+function BookingGate({ children, trial = false }) {
   const { profile } = useAuth()
-  if (BOOKING_OPEN || profile?.role === 'admin') return children
-  return (
-    <main className="page">
-      <h1>預約</h1>
-      <section className="card">
-        <p>線上預約準備中。想預約或申請體驗，直接傳 LINE 給我們，我們幫你安排時間。</p>
-        <MessageButton text="我想預約" label="傳 LINE 預約" />
-      </section>
-    </main>
-  )
+  if (BOOKING_OPEN || profile?.role === 'admin' || (trial && TRIAL_OPEN)) return children
+  return <BookingClosed />
 }
 
 // 介面上的把關；真正的權限由資料庫 RLS（is_admin）負責

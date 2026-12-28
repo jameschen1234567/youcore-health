@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getContent } from '../lib/api'
 import { trackContent } from '../lib/analytics'
-import { BOOKING_OPEN, LIFF_ID, LINE_OA_ID } from '../config'
+import { BOOKING_OPEN, LIFF_ID } from '../config'
+import { ADD_FRIEND_URL } from '../lib/booking'
 import { MessageButton } from '../components/MessageButton'
 import { copyLink, shareContent } from '../lib/share'
 import Blocks, { VideoEmbed } from '../components/Blocks'
@@ -91,7 +92,6 @@ function ShareBar({ item }) {
 }
 
 const LIFF_URL = (path) => `https://liff.line.me/${LIFF_ID}${path}`
-const ADD_FRIEND_URL = LINE_OA_ID ? `https://line.me/R/ti/p/${encodeURIComponent(LINE_OA_ID)}` : null
 
 function ServiceCta({ service }) {
   return (

@@ -1,10 +1,11 @@
 // 新客人（未開通預約）：填體驗課程申請，由我們確認後協助預約
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { bookingErrorText, usedTrials } from '../lib/booking'
+import { ADD_FRIEND_URL, bookingErrorText, usedTrials } from '../lib/booking'
 import { ageFrom } from '../lib/strength'
 import { GENDERS, getProfileInfo, saveProfileInfo } from '../lib/training'
-import { REQUEST_SOURCES, contactError, isOpenRequest, listMyRequests, submitTrialRequest } from '../lib/requests'
+import { REQUEST_SOURCES, TRIAL_LINE_TEXT, contactError, isOpenRequest, listMyRequests, submitTrialRequest } from '../lib/requests'
+import { BOOKING_OPEN } from '../config'
 import { MessageButton } from '../components/MessageButton'
 
 export default function TrialRequest({ profileId, services, mine }) {
@@ -47,19 +48,22 @@ export default function TrialRequest({ profileId, services, mine }) {
       <button className="back" onClick={() => navigate('/me')}>‹ 我的</button>
       <div className="row spread head-row">
         <h1>體驗課程申請</h1>
-        <Link className="link-btn" to="/booking/mine">我的預約 ›</Link>
+        {BOOKING_OPEN && <Link className="link-btn" to="/booking/mine">我的預約 ›</Link>}
       </div>
 
       {(requests === null || !c) && !err && <p className="muted">載入中…</p>}
 
       {open && (
-        <section className="card">
+        <section className="card trial-done">
           <h2>已收到你的申請 ✅</h2>
           <p>{open.service?.name}</p>
           <p className="muted small">困擾：{open.concern}</p>
           <p className="muted small">方便時段：{open.preferred}</p>
-          <p>我們會先跟你聯繫確認，再幫你安排時間。預約成立後會收到 LINE 通知。</p>
-          <MessageButton text={`我送出了「${open.service?.name ?? '體驗課程'}」申請，想補充：`} label="傳訊息補充" />
+          <p><b>最後一步：傳 LINE 給我們</b></p>
+          <p>按下面的按鈕，會打開宥芯的 LINE 並帶好文字，按「傳送」就完成了。之後我們直接在 LINE 回覆你，想補充的也可以在那裡說。</p>
+          <MessageButton text={TRIAL_LINE_TEXT} label="用 LINE 完成申請" />
+          {ADD_FRIEND_URL && <a className="btn ghost block" href={ADD_FRIEND_URL}>還沒加好友？先加宥芯 LINE</a>}
+          <p className="muted small">已經傳過就不用再傳。沒傳也沒關係，我們會用你留的手機聯繫你。營業時間：週二至週日 10:00–20:30。</p>
         </section>
       )}
 

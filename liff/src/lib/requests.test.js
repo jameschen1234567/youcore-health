@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { contactError } from './requests'
+import { lineMessageUrl } from './booking'
+import { TRIAL_LINE_TEXT, contactError } from './requests'
 
 const ok = { full_name: '王小明', gender: 'male', birthday: '1990-01-01', phone: '0912-345-678' }
+describe('送出申請後的 LINE 文字', () => {
+  it('要和 LINE 後台的自動回應關鍵字一字不差', () => expect(TRIAL_LINE_TEXT).toBe('我送出了體驗申請'))
+  it('沒設定官方帳號時不給連結；有設定時帶入文字', () => {
+    const url = lineMessageUrl(TRIAL_LINE_TEXT)
+    if (url) expect(decodeURIComponent(url.split('/?')[1])).toBe(TRIAL_LINE_TEXT)
+    else expect(url).toBeNull()
+  })
+})
+
 describe('contactError', () => {
   it('齊全', () => {
     expect(contactError(ok)).toBe('')

@@ -6,7 +6,7 @@ import { buildReport, toCm } from '../lib/foot'
 import { sortOrders } from '../lib/orders'
 import { fmtDate } from '../lib/format'
 import OrderCard from '../components/OrderCard'
-import { BOOKING_OPEN, DEMO } from '../config'
+import { BOOKING_OPEN, DEMO, TRIAL_OPEN } from '../config'
 import { MessageButton } from '../components/MessageButton'
 import ProfileInfoForm from '../components/ProfileInfoForm'
 import InfoSummary from '../components/InfoSummary'
@@ -48,7 +48,8 @@ export default function Me() {
           </>
         ) : (
           <>
-            <p className="muted small">線上預約準備中。想預約或申請體驗，直接傳 LINE 給我們，我們幫你安排時間。</p>
+            <p className="muted small">{TRIAL_OPEN ? '第一次來可以填體驗申請。其他預約直接傳 LINE 給我們，我們幫你安排時間。' : '線上預約準備中。想預約或申請體驗，直接傳 LINE 給我們，我們幫你安排時間。'}</p>
+            {TRIAL_OPEN && <Link className="btn ghost block" to="/booking">填體驗申請</Link>}
             <MessageButton text="我想預約" label="傳 LINE 預約" />
           </>
         )}

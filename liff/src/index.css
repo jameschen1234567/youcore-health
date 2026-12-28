@@ -636,3 +636,6 @@ fieldset.plain { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 .rhr-trend p { margin: 8px 0; }
 .chart .sd-bar { stroke-width: 1.5; opacity: 0.55; }
 .chart .na-dot { fill: var(--surface); stroke: var(--ink-soft); stroke-width: 1.5; }
+/* 體驗申請完成畫面（2026-12-28） */
+.trial-done { display: grid; gap: 10px; }
+.trial-done > * { margin: 0; }

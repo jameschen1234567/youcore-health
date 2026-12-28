@@ -5,6 +5,8 @@ import { demoGet, demoList, demoSet } from './api'
 
 export const REQUEST_STATUS = { pending: '待確認', contacted: '已聯繫', booked: '已預約', closed: '已結案' }
 export const REQUEST_SOURCES = ['LINE', 'Instagram', 'Facebook', 'Google 搜尋／地圖', '朋友介紹', '路過', '其他']
+/** 送出申請後客人傳給官方帳號的固定文字。LINE 後台的自動回應關鍵字設同一句，改這裡就要一起改後台 */
+export const TRIAL_LINE_TEXT = '我送出了體驗申請'
 export const isOpenRequest = (r) => r.status === 'pending' || r.status === 'contacted'
 
 /** 申請人資料檢查；回傳第一個錯誤訊息，沒問題回傳 '' */
